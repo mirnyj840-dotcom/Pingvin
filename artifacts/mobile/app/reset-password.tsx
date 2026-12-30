@@ -159,7 +159,7 @@ export default function ResetPasswordScreen() {
         styles.screen,
         {
           backgroundColor: colors.background,
-          paddingTop: insets.top + (Platform.OS === "web" ? 67 : 12),
+          paddingTop: insets.top + (Platform.OS === "web" ? 16 : 12),
         },
       ]}
     >

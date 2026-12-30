@@ -1,23 +1,23 @@
 {
-  "id": "/",
-  "name": "Пингвин ОГЭ",
+  "id": "./",
+  "name": "Пингвин — подготовка к ОГЭ",
   "short_name": "Пингвин ОГЭ",
   "description": "Приложение для подготовки к ОГЭ по математике.",
-  "start_url": "/",
-  "scope": "/",
+  "start_url": "./",
+  "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#0F0F1A",
-  "theme_color": "#0F0F1A",
+  "background_color": "#F3F9F8",
+  "theme_color": "#158C8D",
   "icons": [
     {
-      "src": "/icons/icon-192.png",
+      "src": "./icons/icon-192.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/icons/icon-512.png",
+      "src": "./icons/icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"

@@ -13,6 +13,7 @@ import { Feather } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { KeyboardAwareScrollViewCompat } from "@/components/KeyboardAwareScrollViewCompat";
 import ScrambleText from "@/components/ScrambleText";
+import Mascot from "@/components/Mascot";
 import { REGISTRATION_COLORS } from "@/constants/colors";
 import { useAuth } from "@/contexts/AuthContext";
 
@@ -115,7 +116,7 @@ export default function AuthScreen() {
         styles.screen,
         {
           backgroundColor: colors.background,
-          paddingTop: insets.top + (Platform.OS === "web" ? 67 : 12),
+          paddingTop: insets.top + (Platform.OS === "web" ? 16 : 12),
         },
       ]}
     >
@@ -134,9 +135,22 @@ export default function AuthScreen() {
         <View
           style={[
             styles.content,
-            { width: Math.min(Math.max(width - 36, 280), 360) },
+            {
+              width: Math.min(Math.max(width - 36, 280), 420),
+              backgroundColor: colors.card,
+              borderColor: colors.border,
+            },
           ]}
         >
+          <View style={styles.hero}>
+            <View style={[styles.mascotHalo, { backgroundColor: colors.secondary }]}>
+              <Mascot type="penguin" size={92} mode="idle" />
+            </View>
+            <View style={[styles.brandChip, { backgroundColor: colors.secondary }]}>
+              <Feather name="book-open" size={13} color={colors.foreground} />
+              <Text style={[styles.brandChipText, { color: colors.foreground }]}>УЧИМСЯ ПО ЧУТЬ-ЧУТЬ</Text>
+            </View>
+          </View>
           <ScrambleText
             value={
               mode === "recover"
@@ -152,7 +166,7 @@ export default function AuthScreen() {
             {mode === "recover"
               ? "Укажите email от аккаунта — мы отправим ссылку для смены пароля."
               : mode === "signUp"
-                ? "После входа заполните профиль ученика и начните обучение."
+                ? "Короткие уроки, понятный путь и твой прогресс — в одном месте."
                 : "Войдите, чтобы открыть свой профиль и прогресс."}
           </Text>
 
@@ -171,7 +185,7 @@ export default function AuthScreen() {
               autoCorrect={false}
               autoComplete="email"
               textContentType="emailAddress"
-              keyboardAppearance="dark"
+              keyboardAppearance="light"
               returnKeyType="next"
               style={[
                 styles.input,
@@ -200,7 +214,7 @@ export default function AuthScreen() {
                   textContentType={
                     mode === "signUp" ? "newPassword" : "password"
                   }
-                  keyboardAppearance="dark"
+                  keyboardAppearance="light"
                   returnKeyType="done"
                   onSubmitEditing={() => void submit()}
                   style={[
@@ -283,7 +297,7 @@ export default function AuthScreen() {
               style={({ pressed }) => [
                 styles.primaryButton,
                 {
-                  backgroundColor: colors.foreground,
+                  backgroundColor: colors.primary,
                   opacity: pressed || isSubmitting ? 0.78 : 1,
                 },
               ]}
@@ -303,7 +317,7 @@ export default function AuthScreen() {
                 delay={300}
                 style={[
                   styles.primaryButtonText,
-                  { color: colors.background },
+                  { color: "#FFFFFF" },
                 ]}
               />
             </Pressable>
@@ -364,13 +378,45 @@ const styles = StyleSheet.create({
     paddingHorizontal: 18,
   },
   content: {
-    paddingHorizontal: 8,
-    paddingVertical: 28,
+    paddingHorizontal: 24,
+    paddingVertical: 26,
+    borderRadius: 28,
+    borderWidth: 1,
+    shadowColor: "#174F5A",
+    shadowOpacity: 0.08,
+    shadowRadius: 24,
+    shadowOffset: { width: 0, height: 10 },
+    elevation: 5,
+  },
+  hero: {
+    alignItems: "center",
+    gap: 12,
+    marginBottom: 18,
+  },
+  mascotHalo: {
+    width: 116,
+    height: 116,
+    borderRadius: 58,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  brandChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 7,
+    paddingHorizontal: 11,
+    paddingVertical: 7,
+    borderRadius: 18,
+  },
+  brandChipText: {
+    fontFamily: "Inter_700Bold",
+    fontSize: 10,
+    letterSpacing: 0.5,
   },
   title: {
     fontFamily: "Inter_700Bold",
-    fontSize: 22,
-    lineHeight: 28,
+    fontSize: 25,
+    lineHeight: 31,
     textAlign: "center",
   },
   subtitle: {
@@ -378,7 +424,7 @@ const styles = StyleSheet.create({
     fontSize: 13,
     lineHeight: 19,
     marginTop: 10,
-    marginBottom: 28,
+    marginBottom: 22,
     textAlign: "center",
   },
   form: {
@@ -386,10 +432,10 @@ const styles = StyleSheet.create({
   },
   input: {
     width: "100%",
-    height: 46,
+    height: 54,
     borderWidth: 1,
-    borderRadius: 7,
-    paddingHorizontal: 13,
+    borderRadius: 14,
+    paddingHorizontal: 15,
     paddingVertical: 9,
     fontFamily: "Inter_400Regular",
     fontSize: 14,
@@ -397,16 +443,16 @@ const styles = StyleSheet.create({
   passwordField: {
     position: "relative",
     width: "100%",
-    height: 46,
+    height: 54,
   },
   passwordInput: {
     paddingRight: 48,
   },
   passwordVisibilityButton: {
     position: "absolute",
-    top: 1,
+    top: 5,
     right: 1,
-    width: 44,
+    width: 48,
     height: 44,
     alignItems: "center",
     justifyContent: "center",
@@ -443,24 +489,24 @@ const styles = StyleSheet.create({
   },
   actions: {
     gap: 12,
-    marginTop: 38,
+    marginTop: 24,
   },
   primaryButton: {
-    minHeight: 46,
-    borderRadius: 9,
+    minHeight: 54,
+    borderRadius: 15,
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: 12,
   },
   primaryButtonText: {
     fontFamily: "Inter_500Medium",
-    fontSize: 14,
-    lineHeight: 19,
+    fontSize: 15,
+    lineHeight: 20,
     textAlign: "center",
   },
   secondaryButton: {
-    minHeight: 46,
-    borderRadius: 9,
+    minHeight: 52,
+    borderRadius: 14,
     borderWidth: 1,
     alignItems: "center",
     justifyContent: "center",

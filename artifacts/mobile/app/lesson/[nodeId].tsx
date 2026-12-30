@@ -61,8 +61,8 @@ export default function LessonScreen() {
   const progressAnim = useSharedValue(0);
   const heartScale = useSharedValue(1);
 
-  const pt = insets.top + (Platform.OS === "web" ? 67 : 0);
-  const pb = insets.bottom + (Platform.OS === "web" ? 34 : 0);
+  const pt = insets.top + (Platform.OS === "web" ? 10 : 0);
+  const pb = insets.bottom;
 
   const questions = node?.questions || [];
   const isTheory = node?.type === "theory";
@@ -560,7 +560,7 @@ function QuizIntro({
 }: {
   node: ReturnType<typeof findNode>;
   colors: any; fs: (n: number) => number;
-  settings: { mascot: "penguin" | "raccoon" | "bear" };
+  settings: { mascot: "penguin" };
   pb: number; onStart: () => void;
 }) {
   if (!node) return null;
@@ -792,6 +792,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingBottom: 12,
     borderBottomWidth: StyleSheet.hairlineWidth,
+    width: "100%",
+    maxWidth: 720,
+    alignSelf: "center",
   },
   closeBtn: {
     width: 36, height: 36, borderRadius: 18,
@@ -802,7 +805,7 @@ const styles = StyleSheet.create({
   heartsRow: { flexDirection: "row", gap: 2 },
 
   // Theory
-  theoryContent: { paddingHorizontal: 20, gap: 14, paddingTop: 8 },
+  theoryContent: { paddingHorizontal: 20, gap: 14, paddingTop: 8, width: "100%", maxWidth: 720, alignSelf: "center" },
   theoryBanner: {
     flexDirection: "row", alignItems: "center",
     gap: 12, padding: 20,
@@ -820,7 +823,7 @@ const styles = StyleSheet.create({
   tipCard: { flexDirection: "row", alignItems: "flex-start", gap: 10, padding: 14, borderWidth: 1 },
 
   // Quiz intro
-  introContent: { alignItems: "center", paddingHorizontal: 24, paddingTop: 24, gap: 20 },
+  introContent: { alignItems: "center", paddingHorizontal: 24, paddingTop: 24, gap: 20, width: "100%", maxWidth: 720, alignSelf: "center" },
   introStats: {
     flexDirection: "row", width: "100%",
     padding: 16, borderWidth: 1, gap: 0,
@@ -829,7 +832,7 @@ const styles = StyleSheet.create({
   introStatDivider: { width: 1, marginVertical: 4 },
 
   // Questions
-  questionContent: { paddingHorizontal: 20, gap: 16, paddingTop: 8 },
+  questionContent: { paddingHorizontal: 20, gap: 16, paddingTop: 16, width: "100%", maxWidth: 680, alignSelf: "center" },
   questionCard: { padding: 20, borderWidth: 1 },
   optionsContainer: { gap: 10 },
   option: {
@@ -852,7 +855,7 @@ const styles = StyleSheet.create({
   },
 
   // Action bar
-  actionBar: { paddingHorizontal: 20, paddingTop: 12 },
+  actionBar: { paddingHorizontal: 20, paddingTop: 12, width: "100%", maxWidth: 680, alignSelf: "center" },
 
   // Hint
   hintBtn: {

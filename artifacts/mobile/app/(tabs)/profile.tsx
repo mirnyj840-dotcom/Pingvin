@@ -108,8 +108,8 @@ export default function ProfileScreen() {
     })
   ).length;
 
-  const pt = insets.top + (Platform.OS === "web" ? 67 : 0);
-  const pb = insets.bottom + (Platform.OS === "web" ? 34 : 0);
+  const pt = insets.top + (Platform.OS === "web" ? 10 : 0);
+  const pb = insets.bottom;
   const leagueColor = LEAGUE_COLORS[userStats.league - 1];
   const leagueName = LEAGUE_NAMES[userStats.league - 1];
   const leagueIcon = LEAGUE_ICONS[userStats.league - 1];
@@ -143,7 +143,7 @@ export default function ProfileScreen() {
           <Text style={{ fontSize: fs(22), fontWeight: "800", color: colors.foreground, marginTop: 2 }}>
             {userStats.name}
           </Text>
-          <Text style={{ fontSize: fs(13), color: colors.subForeground }}>9 класс · ОГЭ 2025</Text>
+          <Text style={{ fontSize: fs(13), color: colors.subForeground }}>Математика · подготовка к ОГЭ</Text>
           <Text style={{ fontSize: fs(12), color: colors.mutedForeground, marginTop: 2 }}>
             {xpInLevel} / 100 XP — до ур. {level + 1} ещё {100 - xpInLevel} XP
           </Text>
@@ -263,7 +263,7 @@ export default function ProfileScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  content: { paddingHorizontal: 20, gap: 16 },
+  content: { paddingHorizontal: 20, gap: 16, width: "100%", maxWidth: 700, alignSelf: "center" },
 
   heroSection: { alignItems: "center", gap: 8, paddingTop: 4 },
   ringWrap: { width: RING_SIZE, height: RING_SIZE, position: "relative", alignItems: "center", justifyContent: "center" },

@@ -5,8 +5,8 @@ import {
   ScrollView,
   StyleSheet,
   Platform,
-  Dimensions,
   TouchableOpacity,
+  useWindowDimensions,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
@@ -19,13 +19,9 @@ import LessonNodeButton from "@/components/LessonNodeButton";
 import Mascot from "@/components/Mascot";
 import { chapters } from "@/data/curriculum";
 
-const SCREEN_W = Dimensions.get("window").width;
 const CONTENT_PAD = 24;
-const CONTENT_W = SCREEN_W - CONTENT_PAD * 2;
 const NODE_PAD = 16;
 const NODE_SIZE = 78;
-const LEFT_CENTER = NODE_PAD + NODE_SIZE / 2;
-const RIGHT_CENTER = CONTENT_W - NODE_PAD - NODE_SIZE / 2;
 const CONNECTOR_H = 68;
 
 function BezierConnector({
@@ -34,15 +30,19 @@ function BezierConnector({
   done,
   color,
   trackColor,
+  contentWidth,
 }: {
   fromLeft: boolean;
   toLeft: boolean;
   done: boolean;
   color: string;
   trackColor: string;
+  contentWidth: number;
 }) {
-  const x0 = fromLeft ? LEFT_CENTER : RIGHT_CENTER;
-  const x1 = toLeft ? LEFT_CENTER : RIGHT_CENTER;
+  const leftCenter = NODE_PAD + NODE_SIZE / 2;
+  const rightCenter = contentWidth - NODE_PAD - NODE_SIZE / 2;
+  const x0 = fromLeft ? leftCenter : rightCenter;
+  const x1 = toLeft ? leftCenter : rightCenter;
   const cx0 = x0;
   const cy0 = CONNECTOR_H * 0.42;
   const cx1 = x1;
@@ -50,7 +50,7 @@ function BezierConnector({
   const d = `M ${x0} 0 C ${cx0} ${cy0} ${cx1} ${cy1} ${x1} ${CONNECTOR_H}`;
 
   return (
-    <Svg width={CONTENT_W} height={CONNECTOR_H}>
+    <Svg width={contentWidth} height={CONNECTOR_H}>
       <SvgPath
         d={d}
         stroke={done ? color : trackColor}
@@ -67,11 +67,13 @@ function BezierConnector({
 export default function PathScreen() {
   const { colors, fs } = useTheme();
   const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
   const router = useRouter();
   const { userStats, nodeStatus, settings } = useApp();
 
-  const pt = insets.top + (Platform.OS === "web" ? 67 : 0);
-  const pb = insets.bottom + (Platform.OS === "web" ? 34 : 0);
+  const pt = insets.top + (Platform.OS === "web" ? 10 : 0);
+  const pb = insets.bottom;
+  const contentWidth = Math.max(280, Math.min(width, 700) - CONTENT_PAD * 2);
   const totalNodes = chapters.reduce((s, c) => s + c.nodes.length, 0);
   const totalDone = userStats.completedNodeIds.length;
   const overallPct = Math.round((totalDone / totalNodes) * 100);
@@ -84,7 +86,7 @@ export default function PathScreen() {
           <Feather name="map" size={18} color={colors.primary} />
         </View>
         <Text style={[styles.headerTitle, { color: colors.foreground, fontSize: fs(20) }]}>
-          Путь
+          Твой путь к ОГЭ
         </Text>
         <View style={[styles.overallBadge, { backgroundColor: colors.card, borderColor: colors.border }]}>
           <Text style={[styles.overallText, { color: colors.primary, fontSize: fs(14) }]}>
@@ -97,7 +99,7 @@ export default function PathScreen() {
       </View>
 
       {/* Overall progress bar */}
-      <View style={[styles.progressBarWrap, { paddingHorizontal: CONTENT_PAD, paddingBottom: 12 }]}>
+      <View style={[styles.progressBarWrap, { paddingHorizontal: CONTENT_PAD, paddingBottom: 14, width: "100%", maxWidth: 700, alignSelf: "center" }]}>
         <View style={{ flexDirection: "row", justifyContent: "space-between", marginBottom: 6 }}>
           <Text style={{ color: colors.subForeground, fontSize: fs(12) }}>
             Общий прогресс курса
@@ -325,6 +327,7 @@ export default function PathScreen() {
                           done={connDone}
                           color={chapter.color}
                           trackColor={colors.border}
+                          contentWidth={contentWidth}
                         />
                       )}
                     </View>
@@ -347,7 +350,10 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 10,
     paddingHorizontal: CONTENT_PAD,
-    paddingBottom: 14,
+    paddingBottom: 16,
+    width: "100%",
+    maxWidth: 700,
+    alignSelf: "center",
   },
   headerIconWrap: {
     width: 36,
@@ -371,7 +377,7 @@ const styles = StyleSheet.create({
   overallText: { fontWeight: "800", fontFamily: "Inter_700Bold" },
   overallSub: { marginTop: 1 },
 
-  content: { paddingHorizontal: CONTENT_PAD, paddingTop: 4, gap: 4 },
+  content: { paddingHorizontal: CONTENT_PAD, paddingTop: 4, gap: 4, width: "100%", maxWidth: 700, alignSelf: "center" },
 
   chapterSection: { marginBottom: 20 },
 

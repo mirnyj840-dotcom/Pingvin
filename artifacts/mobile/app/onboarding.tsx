@@ -16,6 +16,7 @@ import { useApp } from "@/contexts/AppContext";
 import { useAuth } from "@/contexts/AuthContext";
 import { KeyboardAwareScrollViewCompat } from "@/components/KeyboardAwareScrollViewCompat";
 import ScrambleText from "@/components/ScrambleText";
+import Mascot from "@/components/Mascot";
 import { REGISTRATION_COLORS } from "@/constants/colors";
 
 export default function OnboardingScreen() {
@@ -82,7 +83,7 @@ export default function OnboardingScreen() {
         styles.screen,
         {
           backgroundColor: colors.background,
-          paddingTop: insets.top + (Platform.OS === "web" ? 67 : 12),
+          paddingTop: insets.top + (Platform.OS === "web" ? 16 : 12),
         },
       ]}
     >
@@ -102,13 +103,20 @@ export default function OnboardingScreen() {
           style={[
             styles.card,
             {
-              width: Math.min(Math.max(width - 36, 280), 320),
+              width: Math.min(Math.max(width - 36, 280), 420),
               backgroundColor: colors.card,
+              borderColor: colors.border,
             },
           ]}
         >
+            <View style={styles.hero}>
+              <View style={[styles.mascotHalo, { backgroundColor: colors.secondary }]}>
+                <Mascot type="penguin" size={78} mode="idle" />
+              </View>
+              <Text style={[styles.heroCaption, { color: colors.mutedForeground }]}>ЛИЧНЫЙ УЧЕБНЫЙ ПЛАН</Text>
+            </View>
             <ScrambleText
-              value="Добро пожаловать"
+              value="Давай знакомиться!"
               delay={150}
               style={[styles.title, { color: colors.foreground }]}
             />
@@ -269,26 +277,50 @@ const styles = StyleSheet.create({
     paddingHorizontal: 18,
   },
   card: {
-    paddingHorizontal: 20,
-    paddingTop: 54,
-    paddingBottom: 28,
+    paddingHorizontal: 24,
+    paddingTop: 24,
+    paddingBottom: 24,
+    borderRadius: 28,
+    borderWidth: 1,
+    shadowColor: "#174F5A",
+    shadowOpacity: 0.08,
+    shadowRadius: 24,
+    shadowOffset: { width: 0, height: 10 },
+    elevation: 5,
+  },
+  hero: {
+    alignItems: "center",
+    gap: 10,
+    marginBottom: 16,
+  },
+  mascotHalo: {
+    width: 100,
+    height: 100,
+    borderRadius: 50,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  heroCaption: {
+    fontFamily: "Inter_700Bold",
+    fontSize: 10,
+    letterSpacing: 0.5,
   },
   title: {
     alignSelf: "center",
     fontFamily: "Inter_700Bold",
-    fontSize: 20,
-    lineHeight: 26,
+    fontSize: 24,
+    lineHeight: 30,
     textAlign: "center",
-    marginBottom: 36,
+    marginBottom: 22,
   },
   form: {
     gap: 14,
   },
   input: {
     width: "100%",
-    height: 38,
+    height: 52,
     borderWidth: 1,
-    borderRadius: 7,
+    borderRadius: 14,
     paddingHorizontal: 13,
     paddingVertical: 7,
     fontFamily: "Inter_400Regular",
@@ -303,11 +335,11 @@ const styles = StyleSheet.create({
   },
   actions: {
     gap: 12,
-    marginTop: 164,
+    marginTop: 24,
   },
   primaryButton: {
-    minHeight: 46,
-    borderRadius: 9,
+    minHeight: 54,
+    borderRadius: 15,
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: 12,
@@ -319,8 +351,8 @@ const styles = StyleSheet.create({
     textAlign: "center",
   },
   secondaryButton: {
-    minHeight: 46,
-    borderRadius: 9,
+    minHeight: 52,
+    borderRadius: 14,
     borderWidth: 1,
     alignItems: "center",
     justifyContent: "center",

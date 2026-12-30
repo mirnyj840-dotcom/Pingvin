@@ -12,9 +12,16 @@ import { Platform } from "react-native";
 import type { Session } from "@supabase/supabase-js";
 import { supabase } from "@/utils/supabase";
 
+function getWebRedirectUrl(route: string) {
+  const basePath = (process.env.EXPO_PUBLIC_WEB_BASE_PATH ?? "").replace(/\/+$/, "");
+  const routePath = route.replace(/^\/+/, "");
+  const path = routePath ? `${basePath}/${routePath}` : `${basePath}/`;
+  return new URL(path, window.location.origin).toString();
+}
+
 function getPasswordResetRedirectUrl() {
   if (Platform.OS === "web" && typeof window !== "undefined") {
-    return new URL("/reset-password", window.location.origin).toString();
+    return getWebRedirectUrl("reset-password");
   }
   return Linking.createURL("reset-password");
 }
@@ -82,6 +89,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const { data, error } = await supabase.auth.signUp({
         email: email.trim().toLowerCase(),
         password,
+        options: {
+          emailRedirectTo:
+            Platform.OS === "web" && typeof window !== "undefined"
+              ? getWebRedirectUrl("")
+              : Linking.createURL(""),
+        },
       });
       if (error) throw error;
       if (data.session) setSession(data.session);

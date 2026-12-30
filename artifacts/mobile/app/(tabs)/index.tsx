@@ -15,25 +15,8 @@ import * as Haptics from "expo-haptics";
 import { LinearGradient } from "expo-linear-gradient";
 import { useApp } from "@/contexts/AppContext";
 import { useTheme } from "@/hooks/useTheme";
-import Mascot from "@/components/Mascot";
+import PenguinCareCard from "@/components/PenguinCareCard";
 import { chapters, findNode } from "@/data/curriculum";
-
-const DAYS = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"];
-
-const DAILY_MESSAGES = [
-  "Сегодня отличный день для учёбы!",
-  "Давай покорим новую тему вместе!",
-  "Ты молодец, продолжай в том же духе!",
-  "Знания — твоё главное оружие!",
-  "Сегодня ты на шаг ближе к пятёрке!",
-  "Повторение — мать учения. Вперёд!",
-  "Каждый правильный ответ — победа!",
-  "Не останавливайся, ты делаешь отлично!",
-  "Математика — это логика, и у тебя она есть!",
-  "Сложности временны, знания навсегда!",
-  "Твой мозг растёт прямо сейчас!",
-  "Маленький шаг сегодня — большой результат в июне!",
-];
 
 const MATH_TIPS = [
   { icon: "🔢", title: "Правило ИУПС", body: "При делении дроби на дробь переверни вторую и умножай." },
@@ -83,52 +66,32 @@ const TYPE_ICON: Record<string, keyof typeof Feather.glyphMap> = {
 };
 const LEAGUE_NAMES = ["Бронза", "Серебро", "Золото", "Платина", "Алмаз"];
 
-function getDailyMessage(): string {
-  const day = Math.floor(Date.now() / 86400000);
-  return DAILY_MESSAGES[day % DAILY_MESSAGES.length];
-}
-function getGreeting(): string {
-  const h = new Date().getHours();
-  return h < 12 ? "Доброе утро" : h < 18 ? "Добрый день" : "Добрый вечер";
-}
-
 export default function HomeScreen() {
   // This home screen is intentionally kept with the single-chapter OGE path.
   const { colors, fs } = useTheme();
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { userStats, settings, weekStreak, nextLessonId } = useApp();
+  const { userStats, settings, nextLessonId } = useApp();
 
-  const streak = weekStreak();
   const nextId = nextLessonId();
   const nextNode = nextId ? findNode(nextId) : null;
 
-  const level = Math.floor(userStats.xp / 100) + 1;
-  const xpInLevel = userStats.xp % 100;
-  const xpProgress = xpInLevel / 100;
   const goal = settings.dailyXpGoal ?? 50;
   const dailyProgress = Math.min(userStats.dailyXp / goal, 1);
   const completedChapters = chapters.filter((ch) =>
     ch.nodes.every((n) => userStats.completedNodeIds.includes(n.id))
   ).length;
-  const todayDow = (new Date().getDay() + 6) % 7;
   const accuracy = userStats.totalAnswers > 0
     ? Math.round((userStats.correctAnswers / userStats.totalAnswers) * 100) : 0;
 
-  // Animated XP bar
-  const xpAnim = useRef(new RNAnimated.Value(0)).current;
   const dailyAnim = useRef(new RNAnimated.Value(0)).current;
   useEffect(() => {
-    RNAnimated.parallel([
-      RNAnimated.timing(xpAnim, { toValue: xpProgress, duration: 800, delay: 300, useNativeDriver: false }),
-      RNAnimated.timing(dailyAnim, { toValue: dailyProgress, duration: 700, delay: 500, useNativeDriver: false }),
-    ]).start();
-  }, [xpProgress, dailyProgress]);
-  const xpBarWidth = xpAnim.interpolate({ inputRange: [0, 1], outputRange: ["0%", "100%"] });
+    RNAnimated.timing(dailyAnim, { toValue: dailyProgress, duration: 700, delay: 250, useNativeDriver: false }).start();
+  }, [dailyProgress]);
   const dailyBarWidth = dailyAnim.interpolate({ inputRange: [0, 1], outputRange: ["0%", "100%"] });
 
-  const pt = insets.top + (Platform.OS === "web" ? 67 : 0);
-  const pb = insets.bottom + (Platform.OS === "web" ? 34 : 0);
+  const pt = insets.top + (Platform.OS === "web" ? 10 : 0);
+  const pb = insets.bottom;
 
   const oge = getOgeCountdown();
   const ogeTip = getDailyTip();
@@ -136,23 +99,23 @@ export default function HomeScreen() {
 
   const lessonGradient: [string, string] =
     nextNode?.type === "boss" ? ["#be123c", "#9f1239"]
-    : nextNode?.type === "practice" ? ["#0e7490", "#155e75"]
-    : [colors.primary, `${colors.primary}CC`];
+    : nextNode?.type === "practice" ? ["#167E85", "#105D70"]
+    : ["#159A91", "#147E88"];
 
   return (
     <View style={[styles.root, { backgroundColor: colors.background }]}>
       {/* ── HEADER ── */}
       <View style={[styles.header, { paddingTop: pt + 8 }]}>
-        {/* Streak pill */}
+        {/* Study buddy pill */}
         <View style={[styles.statPill, { backgroundColor: colors.card, borderColor: colors.border }]}>
-          <Text style={{ fontSize: 14 }}>⚡</Text>
+          <Feather name="heart" size={13} color={colors.red} />
           <Text style={{ color: colors.foreground, fontSize: fs(13), fontWeight: "700" }}>
-            {userStats.streak} дн
+            Вместе
           </Text>
         </View>
 
         <Text style={{ color: colors.foreground, fontSize: fs(17), fontWeight: "700", fontFamily: "Inter_700Bold" }}>
-          Главная
+          Пингвин ОГЭ
         </Text>
 
         {/* XP pill */}
@@ -169,49 +132,17 @@ export default function HomeScreen() {
         contentContainerStyle={[styles.content, { paddingBottom: pb + 110 }]}
         showsVerticalScrollIndicator={false}
       >
-        {/* ── MASCOT GREETING CARD ── */}
-        <View style={[styles.mascotCard, {
-          backgroundColor: colors.card,
-          borderColor: colors.border,
-          borderRadius: colors.radius,
-          shadowColor: colors.primary,
-          shadowOpacity: 0.07,
-          shadowRadius: 12,
-          shadowOffset: { width: 0, height: 4 },
-          elevation: 3,
-        }]}>
-          {/* Penguin on left */}
-          <View style={styles.mascotImageWrap}>
-            <Mascot type={settings.mascot} size={100} mode="idle" />
-          </View>
-
-          {/* Text on right */}
-          <View style={styles.mascotContent}>
-            <Text style={{ color: colors.subForeground, fontSize: fs(12), fontWeight: "500" }}>
-              {getGreeting()}, {userStats.name}! 👋
-            </Text>
-            <Text style={{ color: colors.foreground, fontSize: fs(15), fontWeight: "700", fontFamily: "Inter_700Bold", lineHeight: fs(15) * 1.35, marginTop: 3 }}>
-              {getDailyMessage()}
-            </Text>
-
-            {/* Level + XP bar */}
-            <View style={styles.levelRow}>
-              <Text style={{ color: colors.primary, fontSize: fs(12), fontWeight: "700" }}>
-                Ур.{level}
-              </Text>
-              <View style={[styles.xpTrack, { backgroundColor: colors.track }]}>
-                <RNAnimated.View style={[styles.xpFill, { backgroundColor: colors.primary, width: xpBarWidth }]} />
-              </View>
-              <Text style={{ color: colors.mutedForeground, fontSize: fs(11) }}>
-                {xpInLevel}/100
-              </Text>
-            </View>
-          </View>
-        </View>
+        <PenguinCareCard
+          colors={colors}
+          fs={fs}
+          dailyXp={userStats.dailyXp}
+          dailyGoal={goal}
+          studentName={userStats.name}
+        />
 
         {/* ── OGE COUNTDOWN ── */}
         <LinearGradient
-          colors={ogeUrgent ? ["#7f1d1d", "#b91c1c"] : [colors.card, colors.card]}
+          colors={ogeUrgent ? ["#C84747", "#A83D48"] : [colors.card, colors.card]}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
           style={[styles.ogeCard, {
@@ -219,15 +150,15 @@ export default function HomeScreen() {
             borderRadius: colors.radius,
           }]}
         >
-          <View style={[styles.ogeIconWrap, { backgroundColor: ogeUrgent ? "rgba(255,255,255,0.15)" : colors.red + "18" }]}>
-            <Text style={{ fontSize: 22 }}>📅</Text>
+          <View style={[styles.ogeIconWrap, { backgroundColor: ogeUrgent ? "rgba(255,255,255,0.15)" : colors.secondary }]}>
+            <Feather name="calendar" size={19} color={ogeUrgent ? "#FFFFFF" : colors.primary} />
           </View>
           <View style={{ flex: 1 }}>
-            <Text style={{ color: ogeUrgent ? "rgba(255,255,255,0.7)" : colors.subForeground, fontSize: fs(12), fontWeight: "500" }}>
-              До ОГЭ {oge.year}
+            <Text style={{ color: ogeUrgent ? "rgba(255,255,255,0.78)" : colors.subForeground, fontSize: fs(12), fontWeight: "600" }}>
+              ЭКЗАМЕН {oge.year}
             </Text>
             <View style={{ flexDirection: "row", alignItems: "baseline", gap: 4 }}>
-              <Text style={{ color: ogeUrgent ? "white" : colors.foreground, fontSize: fs(28), fontWeight: "900", fontFamily: "Inter_700Bold" }}>
+              <Text style={{ color: ogeUrgent ? "white" : colors.foreground, fontSize: fs(25), fontWeight: "900", fontFamily: "Inter_700Bold" }}>
                 {oge.days}
               </Text>
               <Text style={{ color: ogeUrgent ? "rgba(255,255,255,0.75)" : colors.subForeground, fontSize: fs(14), fontWeight: "600" }}>
@@ -236,7 +167,9 @@ export default function HomeScreen() {
             </View>
           </View>
           <View style={styles.ogeRight}>
-            <Text style={{ fontSize: 36, opacity: ogeUrgent ? 0.9 : 0.5 }}>🎓</Text>
+            <Text style={{ fontSize: 13, fontWeight: "700", color: ogeUrgent ? "#FFFFFF" : colors.primary }}>
+              {oge.passed ? "НА СТАРТ" : "ОТСЧЁТ"}
+            </Text>
           </View>
         </LinearGradient>
 
@@ -248,7 +181,7 @@ export default function HomeScreen() {
               router.push(`/lesson/${nextId}`);
             }}
             activeOpacity={0.88}
-            style={{ borderRadius: colors.radius, overflow: "hidden" }}
+            style={{ borderRadius: colors.radius, overflow: "hidden", shadowColor: "#126B70", shadowOpacity: 0.2, shadowRadius: 16, shadowOffset: { width: 0, height: 8 }, elevation: 5 }}
           >
             <LinearGradient
               colors={lessonGradient}
@@ -265,7 +198,7 @@ export default function HomeScreen() {
                 <View style={styles.lessonTags}>
                   <View style={styles.lessonTypePill}>
                     <Feather name={TYPE_ICON[nextNode.type] ?? "book-open"} size={11} color="rgba(255,255,255,0.9)" />
-                    <Text style={{ color: "rgba(255,255,255,0.92)", fontSize: fs(11), fontWeight: "700", letterSpacing: 0.3 }}>
+                    <Text style={{ color: "rgba(255,255,255,0.96)", fontSize: fs(11), fontWeight: "700", letterSpacing: 0.3 }}>
                       {TYPE_LABEL[nextNode.type] ?? "УРОК"}
                     </Text>
                   </View>
@@ -279,6 +212,9 @@ export default function HomeScreen() {
                 <Text style={{ color: "white", fontSize: fs(20), fontWeight: "800", fontFamily: "Inter_700Bold", marginTop: 8, lineHeight: fs(20) * 1.25 }} numberOfLines={2}>
                   {nextNode.theoryTitle ?? nextNode.label}
                 </Text>
+                <Text style={{ color: "rgba(255,255,255,0.88)", fontSize: fs(13), fontWeight: "700", marginTop: 8 }}>
+                  Продолжить урок  →
+                </Text>
                 {nextNode.questions && (
                   <Text style={{ color: "rgba(255,255,255,0.65)", fontSize: fs(12), marginTop: 4 }}>
                     {nextNode.questions.length} вопросов
@@ -288,7 +224,7 @@ export default function HomeScreen() {
 
               {/* Play button */}
               <View style={styles.playBtn}>
-                <Feather name="play" size={22} color="white" />
+                <Feather name="play" size={22} color={colors.primary} />
               </View>
             </LinearGradient>
           </TouchableOpacity>
@@ -334,51 +270,6 @@ export default function HomeScreen() {
             {/* Paper plane deco */}
             <Text style={{ fontSize: 22, opacity: 0.35 }}>🛸</Text>
           </View>
-        </View>
-
-        {/* ── WEEK STREAK ── */}
-        <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border, borderRadius: colors.radius, shadowColor: "#000", shadowOpacity: 0.04, shadowRadius: 8, elevation: 2 }]}>
-          <View style={styles.cardHeader}>
-            <View style={[styles.cardIconCircle, { backgroundColor: colors.red + "18" }]}>
-              <Text style={{ fontSize: 16 }}>🔥</Text>
-            </View>
-            <Text style={{ flex: 1, color: colors.foreground, fontSize: fs(15), fontWeight: "700", fontFamily: "Inter_700Bold" }}>
-              Стрик недели
-            </Text>
-            <Text style={{ color: colors.red, fontSize: fs(14), fontWeight: "800" }}>
-              {userStats.streak} {userStats.streak === 1 ? "день" : "дней"} 🔥
-            </Text>
-          </View>
-
-          <View style={styles.weekRow}>
-            {streak.map((active, i) => {
-              const isToday = i === todayDow;
-              return (
-                <View key={i} style={styles.dayItem}>
-                  <View style={[styles.dayCircle, {
-                    backgroundColor: active ? colors.red + "18" : colors.secondary,
-                    borderColor: isToday ? colors.primary : active ? colors.red + "50" : colors.border,
-                    borderWidth: isToday ? 2.5 : 1.5,
-                  }]}>
-                    {active ? (
-                      <Text style={{ fontSize: 16 }}>🔥</Text>
-                    ) : (
-                      <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: colors.track }} />
-                    )}
-                  </View>
-                  <Text style={{ fontSize: fs(11), color: active ? colors.foreground : colors.mutedForeground, fontWeight: active ? "600" : "400" }}>
-                    {DAYS[i]}
-                  </Text>
-                </View>
-              );
-            })}
-          </View>
-
-          {(userStats.longestStreak ?? 0) > 0 && (
-            <Text style={{ color: colors.mutedForeground, fontSize: fs(12), textAlign: "center", marginTop: 4 }}>
-              Рекорд: {userStats.longestStreak} дней 🏆
-            </Text>
-          )}
         </View>
 
         {/* ── STATS GRID 2×2 ── */}
@@ -512,47 +403,29 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
     paddingHorizontal: 20,
-    paddingBottom: 14,
+    paddingBottom: 16,
+    width: "100%",
+    maxWidth: 720,
+    alignSelf: "center",
   },
   statPill: {
     flexDirection: "row",
     alignItems: "center",
     gap: 5,
     paddingHorizontal: 12,
-    paddingVertical: 7,
+    paddingVertical: 8,
     borderRadius: 20,
-    borderWidth: 1.5,
-  },
-  content: { paddingHorizontal: 20, gap: 14 },
-
-  // Mascot card
-  mascotCard: {
-    flexDirection: "row",
-    alignItems: "center",
-    padding: 16,
     borderWidth: 1,
-    overflow: "visible",
-    gap: 12,
   },
-  mascotImageWrap: {
-    width: 106,
-    alignItems: "center",
-    justifyContent: "flex-end",
-    marginBottom: -16,
-    marginTop: -8,
-  },
-  mascotContent: { flex: 1, gap: 6 },
-  levelRow: { flexDirection: "row", alignItems: "center", gap: 7, marginTop: 4 },
-  xpTrack: { flex: 1, height: 6, borderRadius: 3, overflow: "hidden" },
-  xpFill: { height: "100%", borderRadius: 3 },
+  content: { paddingHorizontal: 20, gap: 16, width: "100%", maxWidth: 700, alignSelf: "center" },
 
   // Lesson card
   lessonCard: {
     flexDirection: "row",
     alignItems: "center",
-    padding: 20,
-    gap: 12,
-    minHeight: 120,
+    padding: 21,
+    gap: 14,
+    minHeight: 142,
   },
   lessonBlob: { position: "absolute" },
   lessonLeft: { flex: 1, gap: 4 },
@@ -567,10 +440,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: 9, paddingVertical: 4, borderRadius: 20,
   },
   playBtn: {
-    width: 54, height: 54, borderRadius: 27,
-    backgroundColor: "rgba(255,255,255,0.22)",
+    width: 56, height: 56, borderRadius: 28,
+    backgroundColor: "#FFFFFF",
     alignItems: "center", justifyContent: "center",
-    borderWidth: 1.5, borderColor: "rgba(255,255,255,0.35)",
+    borderWidth: 1, borderColor: "rgba(255,255,255,0.62)",
   },
 
   // Done card
@@ -580,7 +453,7 @@ const styles = StyleSheet.create({
   },
 
   // Generic card
-  card: { padding: 16, borderWidth: 1, gap: 14 },
+  card: { padding: 18, borderWidth: 1, gap: 14, shadowColor: "#173546", shadowOpacity: 0.035, shadowRadius: 12, shadowOffset: { width: 0, height: 5 }, elevation: 2 },
   cardHeader: { flexDirection: "row", alignItems: "center", gap: 10 },
   cardIconCircle: { width: 34, height: 34, borderRadius: 10, alignItems: "center", justifyContent: "center" },
 
@@ -591,13 +464,6 @@ const styles = StyleSheet.create({
   goalDoneRow: { flexDirection: "row", alignItems: "center", gap: 6 },
 
   // Streak
-  weekRow: { flexDirection: "row", justifyContent: "space-between" },
-  dayItem: { alignItems: "center", gap: 6 },
-  dayCircle: {
-    width: 38, height: 38, borderRadius: 19,
-    alignItems: "center", justifyContent: "center",
-  },
-
   // Stats grid
   statsGrid: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
   statCard: {

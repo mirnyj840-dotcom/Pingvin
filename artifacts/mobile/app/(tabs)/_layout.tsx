@@ -10,7 +10,6 @@ import {
   StyleSheet,
   View,
   Text,
-  useColorScheme,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTheme } from "@/hooks/useTheme";
@@ -49,13 +48,11 @@ function ClassicTabLayout() {
   const { colors } = useTheme();
   const { settings } = useApp();
   const isPink = settings.theme === "pink";
-  const colorScheme = useColorScheme();
   const safeAreaInsets = useSafeAreaInsets();
-  const isDark = colorScheme === "dark";
   const isIOS = Platform.OS === "ios";
   const isWeb = Platform.OS === "web";
 
-  const tabBarHeight = isWeb ? 84 : 68;
+  const tabBarHeight = isWeb ? 76 : 66;
 
   return (
     <Tabs
@@ -73,6 +70,9 @@ function ClassicTabLayout() {
           elevation: 0,
           height: tabBarHeight + safeAreaInsets.bottom,
           paddingBottom: safeAreaInsets.bottom,
+          width: "100%",
+          maxWidth: 760,
+          alignSelf: "center",
         },
         tabBarBackground: () =>
           isPink ? (
@@ -80,7 +80,7 @@ function ClassicTabLayout() {
           ) : isIOS ? (
             <BlurView
               intensity={90}
-              tint={isDark ? "dark" : "light"}
+              tint="light"
               style={[
                 StyleSheet.absoluteFill,
                 {

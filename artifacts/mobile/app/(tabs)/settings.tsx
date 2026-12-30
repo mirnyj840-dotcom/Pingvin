@@ -15,15 +15,8 @@ import * as Haptics from "expo-haptics";
 import { useApp } from "@/contexts/AppContext";
 import { useAuth } from "@/contexts/AuthContext";
 import { useTheme } from "@/hooks/useTheme";
-import Mascot, { MascotType } from "@/components/Mascot";
 import THEMES, { ThemeId } from "@/constants/themes";
 import type { FontSize, DailyXpGoal } from "@/contexts/AppContext";
-
-const MASCOT_OPTIONS: { type: MascotType; name: string }[] = [
-  { type: "penguin", name: "Пингвин" },
-  { type: "raccoon", name: "Енот" },
-  { type: "bear", name: "Медведь" },
-];
 
 const FONT_SIZES: { id: FontSize; label: string; previewSize: number }[] = [
   { id: "small", label: "Маленький", previewSize: 12 },
@@ -51,8 +44,8 @@ export default function SettingsScreen() {
   const { settings, updateSettings, resetProgress } = useApp();
   const { session, signOut } = useAuth();
 
-  const pt = insets.top + (Platform.OS === "web" ? 67 : 0);
-  const pb = insets.bottom + (Platform.OS === "web" ? 34 : 0);
+  const pt = insets.top + (Platform.OS === "web" ? 10 : 0);
+  const pb = insets.bottom;
 
   const tap = () => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
 
@@ -228,36 +221,6 @@ export default function SettingsScreen() {
           </Text>
         </SectionCard>
 
-        {/* Mascot */}
-        <SectionCard title="Маскот" iconName="smile" colors={colors} fs={fs}>
-          <View style={styles.mascotRow}>
-            {MASCOT_OPTIONS.map((m) => (
-              <TouchableOpacity
-                key={m.type}
-                onPress={async () => { await tap(); updateSettings({ mascot: m.type }); }}
-                style={[
-                  styles.mascotOption,
-                  {
-                    flex: 1,
-                    backgroundColor: settings.mascot === m.type ? colors.primary + "15" : colors.secondary,
-                    borderColor: settings.mascot === m.type ? colors.primary : colors.border,
-                    borderWidth: settings.mascot === m.type ? 2.5 : 1.5,
-                    borderRadius: colors.radius,
-                  },
-                ]}
-              >
-                <Mascot type={m.type} size={56} animated={settings.mascot === m.type} />
-                <Text style={{
-                  fontSize: fs(12), fontWeight: "600",
-                  color: settings.mascot === m.type ? colors.primary : colors.subForeground,
-                }}>
-                  {m.name}
-                </Text>
-              </TouchableOpacity>
-            ))}
-          </View>
-        </SectionCard>
-
         {/* Avatar Color — 16 colors, 4 per row */}
         <SectionCard title="Цвет аватара" iconName="user" colors={colors} fs={fs}>
           <View style={styles.colorGrid}>
@@ -292,7 +255,7 @@ export default function SettingsScreen() {
         {/* App info */}
         <SectionCard title="О приложении" iconName="info" colors={colors} fs={fs}>
           <InfoRow label="Версия" value="1.0.0" colors={colors} fs={fs} />
-          <InfoRow label="Контент" value="ОГЭ Математика 2025" colors={colors} fs={fs} last />
+          <InfoRow label="Контент" value="Математика · ОГЭ" colors={colors} fs={fs} last />
         </SectionCard>
 
         <TouchableOpacity
@@ -416,9 +379,9 @@ function InfoRow({ label, value, colors, fs, last }: {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  header: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 20, paddingBottom: 12 },
+  header: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 20, paddingBottom: 16, width: "100%", maxWidth: 700, alignSelf: "center" },
   headerTitle: { flex: 1, fontWeight: "700", fontFamily: "Inter_700Bold" },
-  content: { paddingHorizontal: 20, gap: 14 },
+  content: { paddingHorizontal: 20, gap: 14, width: "100%", maxWidth: 700, alignSelf: "center" },
 
   sectionCard: { padding: 16, borderWidth: 1, gap: 14 },
   sectionTitleRow: { flexDirection: "row", alignItems: "center", gap: 8 },
@@ -439,8 +402,6 @@ const styles = StyleSheet.create({
   fontRow: { flexDirection: "row", gap: 10 },
   fontOption: { padding: 14, alignItems: "center", gap: 4 },
 
-  mascotRow: { flexDirection: "row", gap: 10 },
-  mascotOption: { alignItems: "center", padding: 12, gap: 6 },
 
   colorGrid: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
   colorSwatch: { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center" },

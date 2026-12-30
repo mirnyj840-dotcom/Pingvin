@@ -1,0 +1,78 @@
+name: Publish Pingvin mobile app
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "artifacts/mobile/**"
+      - "pnpm-lock.yaml"
+      - "pnpm-workspace.yaml"
+      - ".github/workflows/publish-pwa.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 11.25.0
+          run_install: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile --filter @workspace/mobile...
+
+      - name: Load public Supabase configuration
+        run: node artifacts/mobile/scripts/load-public-env.js >> "$GITHUB_ENV"
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+        with:
+          enablement: true
+
+      - name: Export mobile web app
+        run: pnpm --filter @workspace/mobile run build:web
+        env:
+          GITHUB_PAGES_BASE_PATH: /Pingvin
+          EXPO_PUBLIC_WEB_BASE_PATH: /Pingvin
+
+      - name: Prepare installable mobile site
+        run: node artifacts/mobile/scripts/prepare-pages.js
+        env:
+          GITHUB_PAGES_BASE_PATH: /Pingvin
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: artifacts/mobile/dist
+
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - name: Publish site
+        id: deployment
+        uses: actions/deploy-pages@v4

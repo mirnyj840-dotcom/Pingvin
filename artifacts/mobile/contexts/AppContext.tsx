@@ -12,7 +12,7 @@ import { chapters } from "@/data/curriculum";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/utils/supabase";
 
-export type MascotType = "penguin" | "raccoon" | "bear";
+export type MascotType = "penguin";
 export type ThemeId = "space" | "classic" | "pink" | "dawn";
 export type FontSize = "small" | "medium" | "large";
 export type DailyXpGoal = 25 | 50 | 100 | 150;
@@ -164,6 +164,7 @@ function parsePersistedAppData(
     ...DEFAULT_SETTINGS,
     ...(rawSettings as Partial<AppSettings>),
   };
+  settings.mascot = "penguin";
   if (settings.theme === ("noir" as ThemeId)) settings.theme = "classic";
   if (settings.theme === ("nordic" as ThemeId)) settings.theme = "pink";
 
