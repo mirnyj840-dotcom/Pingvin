@@ -14,18 +14,16 @@ interface MascotProps {
 const PENGUIN_IMAGE = require("@/assets/images/penguin-mascot-3d.png");
 
 export default function Mascot({ size = 80 }: MascotProps) {
-  const imageHeight = size * 1.4;
-
   return (
     <View
       accessible={false}
       pointerEvents="none"
-      style={[styles.frame, { width: size, height: imageHeight }]}
+      style={[styles.frame, { width: size, height: size }]}
     >
       <Image
         source={PENGUIN_IMAGE}
         resizeMode="contain"
-        style={{ width: size, height: imageHeight }}
+        style={{ width: size, height: size }}
       />
     </View>
   );

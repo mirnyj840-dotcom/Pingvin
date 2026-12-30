@@ -18,7 +18,7 @@ html = html.replace(/<link[^>]*rel="manifest"[^>]*>/gi, "");
 html = html.replace(/<link[^>]*rel="apple-touch-icon"[^>]*>/gi, "");
 
 const pwaHead = [
-  '<meta name="theme-color" content="#158C8D" />',
+  '<meta name="theme-color" content="#3978E8" />',
   '<meta name="description" content="Короткие уроки и подготовка к ОГЭ по математике вместе с пингвином." />',
   '<meta name="apple-mobile-web-app-capable" content="yes" />',
   '<meta name="apple-mobile-web-app-title" content="Пингвин ОГЭ" />',
