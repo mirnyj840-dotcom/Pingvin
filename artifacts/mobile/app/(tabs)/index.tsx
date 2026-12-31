@@ -1,1075 +1,199 @@
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
-  View,
-  Text,
+  Platform,
+  Pressable,
   ScrollView,
   StyleSheet,
-  TouchableOpacity,
-  Platform,
-  Animated as RNAnimated,
+  Text,
+  View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { Feather } from "@expo/vector-icons";
-import * as Haptics from "expo-haptics";
 import { LinearGradient } from "expo-linear-gradient";
+import * as Haptics from "expo-haptics";
 import { useApp } from "@/contexts/AppContext";
 import { useTheme } from "@/hooks/useTheme";
+import Mascot, { MascotMode } from "@/components/Mascot";
 import PenguinCareCard from "@/components/PenguinCareCard";
 import { chapters, findNode } from "@/data/curriculum";
+import { russianCount } from "@/utils/russianCount";
 
-const MATH_TIPS = [
-  {
-    icon: "🔢",
-    title: "Правило ИУПС",
-    body: "При делении дроби на дробь переверни вторую и умножай.",
-  },
-  {
-    icon: "📐",
-    title: "Пифагор",
-    body: "В прямоугольном треугольнике: a² + b² = c², где c — гипотенуза.",
-  },
-  {
-    icon: "📊",
-    title: "Среднее значение",
-    body: "Среднее = (сумма всех чисел) ÷ (количество чисел).",
-  },
-  {
-    icon: "⚖️",
-    title: "Линейное уравнение",
-    body: "ax = b → x = b/a (если a ≠ 0). Проверяй ответ подстановкой!",
-  },
-  {
-    icon: "🔁",
-    title: "НОК и НОД",
-    body: "НОК(a,b) × НОД(a,b) = a × b. Используй при сложении дробей.",
-  },
-  {
-    icon: "📈",
-    title: "Степени",
-    body: "aⁿ · aᵐ = aⁿ⁺ᵐ. Произведение степеней с одним основанием = сложение показателей.",
-  },
-  {
-    icon: "🎲",
-    title: "Вероятность",
-    body: "P = (число благопр. исходов) ÷ (общее число исходов). Всегда от 0 до 1.",
-  },
-  {
-    icon: "📏",
-    title: "Периметр и площадь",
-    body: "Прямоугольник: P = 2(a+b), S = a·b. Квадрат: P = 4a, S = a².",
-  },
-  {
-    icon: "🔣",
-    title: "Раскрытие скобок",
-    body: "(a+b)² = a² + 2ab + b². Запомни это наизусть — встречается в каждом варианте!",
-  },
-  {
-    icon: "📉",
-    title: "Квадратное уравнение",
-    body: "D = b² − 4ac. Если D < 0, корней нет. Если D = 0, один корень: x = −b/2a.",
-  },
-  {
-    icon: "🌡️",
-    title: "Проценты",
-    body: "x% от N = N · x / 100. Например: 15% от 200 = 200 · 15 / 100 = 30.",
-  },
-  {
-    icon: "⏱️",
-    title: "Скорость, время, путь",
-    body: "S = v · t, v = S/t, t = S/v. Единицы должны совпадать!",
-  },
+const TIPS = [
+  ["Дроби", "Деление на дробь? Переверни вторую и умножай."],
+  ["Пифагор", "В прямоугольном треугольнике a² + b² = c²."],
+  ["Среднее", "Сложи числа и раздели на их количество."],
+  ["Проценты", "x% от числа N — это N × x / 100."],
+  ["Вероятность", "Число подходящих исходов раздели на число всех исходов."],
 ];
+const BUBBLES = ["Пойдём решать?", "У тебя получится!", "Ура, новый урок!", "Я рядом ✨"];
 
-function getDailyTip() {
-  const day = Math.floor(Date.now() / 86400000);
-  return MATH_TIPS[day % MATH_TIPS.length];
-}
-
-function getOgeCountdown(): { days: number; year: number; passed: boolean } {
+function daysUntilOge() {
   const now = new Date();
-  const year = now.getFullYear();
-  const ogeThisYear = new Date(year, 5, 3); // June 3 current year
-  const ogeNextYear = new Date(year + 1, 5, 3); // June 3 next year
-  if (now <= ogeThisYear) {
-    const diff = Math.ceil((ogeThisYear.getTime() - now.getTime()) / 86400000);
-    return { days: diff, year, passed: false };
-  } else {
-    const diff = Math.ceil((ogeNextYear.getTime() - now.getTime()) / 86400000);
-    return { days: diff, year: year + 1, passed: true };
-  }
+  let date = new Date(now.getFullYear(), 5, 3);
+  if (date < now) date = new Date(now.getFullYear() + 1, 5, 3);
+  return Math.ceil((date.getTime() - now.getTime()) / 86400000);
 }
-
-const TYPE_LABEL: Record<string, string> = {
-  theory: "ТЕОРИЯ",
-  miniQuiz: "КВИЗ",
-  practice: "ПРАКТИКА",
-  boss: "БОСС",
-};
-const TYPE_ICON: Record<string, keyof typeof Feather.glyphMap> = {
-  theory: "book-open",
-  miniQuiz: "edit-3",
-  practice: "cpu",
-  boss: "zap",
-};
-const LEAGUE_NAMES = ["Бронза", "Серебро", "Золото", "Платина", "Алмаз"];
 
 export default function HomeScreen() {
-  // This home screen is intentionally kept with the single-chapter OGE path.
   const { colors, fs } = useTheme();
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { userStats, settings, nextLessonId } = useApp();
+  const [mascotMode, setMascotMode] = useState<MascotMode>("idle");
+  const [bubble, setBubble] = useState(BUBBLES[0]);
+  const reactionIndex = useRef(-1);
 
   const nextId = nextLessonId();
   const nextNode = nextId ? findNode(nextId) : null;
+  const dailyGoal = settings.dailyXpGoal || 50;
+  const dailyPct = Math.min(1, userStats.dailyXp / dailyGoal);
+  const completeCount = userStats.completedNodeIds.length;
+  const allNodes = chapters.reduce((sum, chapter) => sum + chapter.nodes.length, 0);
+  const chapter = nextNode ? chapters.find((item) => item.id === nextNode.chapterId) : null;
+  const tip = TIPS[Math.floor(Date.now() / 86400000) % TIPS.length];
+  const accuracy = userStats.totalAnswers
+    ? Math.round((userStats.correctAnswers / userStats.totalAnswers) * 100)
+    : 0;
 
-  const goal = settings.dailyXpGoal ?? 50;
-  const dailyProgress = Math.min(userStats.dailyXp / goal, 1);
-  const completedChapters = chapters.filter((ch) =>
-    ch.nodes.every((n) => userStats.completedNodeIds.includes(n.id)),
-  ).length;
-  const accuracy =
-    userStats.totalAnswers > 0
-      ? Math.round((userStats.correctAnswers / userStats.totalAnswers) * 100)
-      : 0;
-
-  const dailyAnim = useRef(new RNAnimated.Value(0)).current;
   useEffect(() => {
-    RNAnimated.timing(dailyAnim, {
-      toValue: dailyProgress,
-      duration: 700,
-      delay: 250,
-      useNativeDriver: false,
-    }).start();
-  }, [dailyProgress]);
-  const dailyBarWidth = dailyAnim.interpolate({
-    inputRange: [0, 1],
-    outputRange: ["0%", "100%"],
-  });
+    if (mascotMode === "idle") return;
+    const timer = setTimeout(() => setMascotMode("idle"), 2200);
+    return () => clearTimeout(timer);
+  }, [mascotMode]);
 
-  const pt = insets.top + (Platform.OS === "web" ? 10 : 0);
-  const pb = insets.bottom;
+  const greetPenguin = () => {
+    const reactions: MascotMode[] = ["wave", "jump", "dance", "talk"];
+    reactionIndex.current = (reactionIndex.current + 1) % reactions.length;
+    const next = reactions[reactionIndex.current];
+    setBubble(BUBBLES[Math.floor(Math.random() * BUBBLES.length)]);
+    setMascotMode(next);
+    void Haptics.selectionAsync();
+  };
 
-  const oge = getOgeCountdown();
-  const ogeTip = getDailyTip();
-  const ogeUrgent = oge.days <= 30;
-
-  const lessonGradient: [string, string] =
-    nextNode?.type === "boss"
-      ? ["#be123c", "#9f1239"]
-      : nextNode?.type === "practice"
-        ? ["#477CE0", "#315FBE"]
-        : ["#3978E8", "#2E62CF"];
+  const openLesson = async () => {
+    if (!nextId) return;
+    await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    router.push(`/lesson/${nextId}`);
+  };
 
   return (
     <View style={[styles.root, { backgroundColor: colors.background }]}>
-      {/* ── HEADER ── */}
-      <View style={[styles.header, { paddingTop: pt + 8 }]}>
-        {/* Study buddy pill */}
-        <View
-          style={[
-            styles.statPill,
-            { backgroundColor: colors.card, borderColor: colors.border },
-          ]}
-        >
-          <Feather name="heart" size={13} color={colors.red} />
-          <Text
-            style={{
-              color: colors.foreground,
-              fontSize: fs(13),
-              fontWeight: "700",
-            }}
-          >
-            Вместе
-          </Text>
-        </View>
-
-        <Text
-          style={{
-            color: colors.foreground,
-            fontSize: fs(17),
-            fontWeight: "700",
-            fontFamily: "Inter_700Bold",
-          }}
-        >
-          Пингвин ОГЭ
-        </Text>
-
-        {/* XP pill */}
-        <View
-          style={[
-            styles.statPill,
-            { backgroundColor: colors.card, borderColor: colors.border },
-          ]}
-        >
-          <Feather name="star" size={13} color={colors.primary} />
-          <Text
-            style={{
-              color: colors.foreground,
-              fontSize: fs(13),
-              fontWeight: "700",
-            }}
-          >
-            {userStats.xp} XP
-          </Text>
-        </View>
-      </View>
-
       <ScrollView
-        style={{ flex: 1 }}
-        contentContainerStyle={[styles.content, { paddingBottom: pb + 110 }]}
+        contentContainerStyle={[
+          styles.content,
+          { paddingTop: insets.top + (Platform.OS === "web" ? 18 : 10), paddingBottom: insets.bottom + 112 },
+        ]}
         showsVerticalScrollIndicator={false}
       >
-        <PenguinCareCard
-          colors={colors}
-          fs={fs}
-          dailyXp={userStats.dailyXp}
-          dailyGoal={goal}
-          studentName={userStats.name}
-        />
-
-        {/* ── OGE COUNTDOWN ── */}
-        <LinearGradient
-          colors={
-            ogeUrgent ? ["#C84747", "#A83D48"] : [colors.card, colors.card]
-          }
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={[
-            styles.ogeCard,
-            {
-              borderColor: ogeUrgent ? "#ef444450" : colors.border,
-              borderRadius: colors.radius,
-            },
-          ]}
-        >
-          <View
-            style={[
-              styles.ogeIconWrap,
-              {
-                backgroundColor: ogeUrgent
-                  ? "rgba(255,255,255,0.15)"
-                  : colors.secondary,
-              },
-            ]}
-          >
-            <Feather
-              name="calendar"
-              size={19}
-              color={ogeUrgent ? "#FFFFFF" : colors.primary}
-            />
+        <View style={styles.topline}>
+          <View>
+            <Text style={[styles.kicker, { color: colors.primary }]}>ПОЛЯРНАЯ АКАДЕМИЯ</Text>
+            <Text style={[styles.greeting, { color: colors.foreground, fontSize: fs(24) }]}>Привет, {userStats.name}!</Text>
           </View>
-          <View style={{ flex: 1 }}>
-            <Text
-              style={{
-                color: ogeUrgent
-                  ? "rgba(255,255,255,0.78)"
-                  : colors.subForeground,
-                fontSize: fs(12),
-                fontWeight: "600",
-              }}
-            >
-              ЭКЗАМЕН {oge.year}
-            </Text>
-            <View
-              style={{ flexDirection: "row", alignItems: "baseline", gap: 4 }}
-            >
-              <Text
-                style={{
-                  color: ogeUrgent ? "white" : colors.foreground,
-                  fontSize: fs(25),
-                  fontWeight: "900",
-                  fontFamily: "Inter_700Bold",
-                }}
-              >
-                {oge.days}
-              </Text>
-              <Text
-                style={{
-                  color: ogeUrgent
-                    ? "rgba(255,255,255,0.75)"
-                    : colors.subForeground,
-                  fontSize: fs(14),
-                  fontWeight: "600",
-                }}
-              >
-                {oge.days % 10 === 1 && oge.days % 100 !== 11
-                  ? "день"
-                  : oge.days % 10 >= 2 &&
-                      oge.days % 10 <= 4 &&
-                      !(oge.days % 100 >= 12 && oge.days % 100 <= 14)
-                    ? "дня"
-                    : "дней"}
-              </Text>
+          <View style={[styles.xpBadge, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            <Feather name="star" size={15} color="#F2AA3C" />
+            <Text style={[styles.xpText, { color: colors.foreground }]}>{userStats.xp} XP</Text>
+          </View>
+        </View>
+
+        <LinearGradient
+          colors={["#142A50", "#1C4276", "#2E69A8"]}
+          start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
+          style={styles.mission}
+        >
+          <View style={styles.orbitOne} />
+          <View style={styles.orbitTwo} />
+          <View style={styles.missionTop}>
+            <View style={styles.missionLabel}>
+              <Feather name="compass" size={13} color="#A9D9FF" />
+              <Text style={styles.missionLabelText}>МИССИЯ ДНЯ</Text>
+            </View>
+            <View style={styles.missionReward}>
+              <Text style={styles.rewardText}>⚡ +{nextNode?.xpReward ?? 20} XP</Text>
             </View>
           </View>
-          <View style={styles.ogeRight}>
-            <Text
-              style={{
-                fontSize: 13,
-                fontWeight: "700",
-                color: ogeUrgent ? "#FFFFFF" : colors.primary,
-              }}
-            >
-              {oge.passed ? "НА СТАРТ" : "ОТСЧЁТ"}
-            </Text>
+          <Text style={[styles.missionTitle, { fontSize: fs(23) }]} numberOfLines={3}>
+            {nextNode ? (nextNode.theoryTitle ?? nextNode.label) : "Все задания выполнены!"}
+          </Text>
+          <Text style={styles.missionSubtitle} numberOfLines={2}>
+            {nextNode ? `${chapter?.title ?? "Следующий шаг"} · ${nextNode.label}` : "Ты прошёл весь маршрут. Отличная работа."}
+          </Text>
+          <View style={styles.mascotStage}>
+            <View style={styles.mascotHalo} />
+            {mascotMode === "talk" ? (
+              <View style={styles.speechBubble}><Text style={styles.speechText}>{bubble}</Text></View>
+            ) : null}
+            <Mascot size={156} mode={mascotMode} animated onPress={greetPenguin} accessibilityLabel="Поиграть с пингвином" />
+            <Text style={styles.mascotHint}>нажми на меня</Text>
+          </View>
+          <Pressable onPress={() => void openLesson()} style={({ pressed }) => [styles.startButton, pressed && styles.pressed]}>
+            <Text style={styles.startButtonText}>{nextNode ? "Начать миссию" : "На карту пути"}</Text>
+            <View style={styles.startIcon}><Feather name="arrow-up-right" size={17} color="#19365D" /></View>
+          </Pressable>
+          <View style={styles.missionFooter}>
+            <View style={styles.footerDot} />
+            <Text style={styles.missionFooterText}>{completeCount} из {allNodes} шагов пройдено</Text>
+            <View style={styles.footerTrack}><View style={[styles.footerFill, { width: `${Math.min(100, (completeCount / Math.max(1, allNodes)) * 100)}%` }]} /></View>
           </View>
         </LinearGradient>
 
-        {/* ── NEXT LESSON CARD ── */}
-        {nextNode ? (
-          <TouchableOpacity
-            onPress={async () => {
-              await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-              router.push(`/lesson/${nextId}`);
-            }}
-            activeOpacity={0.88}
-            style={{
-              borderRadius: colors.radius,
-              overflow: "hidden",
-              shadowColor: "#126B70",
-              shadowOpacity: 0.2,
-              shadowRadius: 16,
-              shadowOffset: { width: 0, height: 8 },
-              elevation: 5,
-            }}
-          >
-            <LinearGradient
-              colors={lessonGradient}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={styles.lessonCard}
-            >
-              {/* Decorative blobs */}
-              <View
-                style={[
-                  styles.lessonBlob,
-                  {
-                    backgroundColor: "rgba(255,255,255,0.07)",
-                    width: 90,
-                    height: 90,
-                    borderRadius: 45,
-                    top: -20,
-                    right: 50,
-                  },
-                ]}
-              />
-              <View
-                style={[
-                  styles.lessonBlob,
-                  {
-                    backgroundColor: "rgba(255,255,255,0.05)",
-                    width: 60,
-                    height: 60,
-                    borderRadius: 30,
-                    bottom: -15,
-                    left: 20,
-                  },
-                ]}
-              />
-
-              <View style={styles.lessonLeft}>
-                {/* Tags row */}
-                <View style={styles.lessonTags}>
-                  <View style={styles.lessonTypePill}>
-                    <Feather
-                      name={TYPE_ICON[nextNode.type] ?? "book-open"}
-                      size={11}
-                      color="rgba(255,255,255,0.9)"
-                    />
-                    <Text
-                      style={{
-                        color: "rgba(255,255,255,0.96)",
-                        fontSize: fs(11),
-                        fontWeight: "700",
-                        letterSpacing: 0.3,
-                      }}
-                    >
-                      {TYPE_LABEL[nextNode.type] ?? "УРОК"}
-                    </Text>
-                  </View>
-                  <View style={styles.lessonXpPill}>
-                    <Text
-                      style={{
-                        color: "#FDE68A",
-                        fontSize: fs(11),
-                        fontWeight: "700",
-                      }}
-                    >
-                      ⚡ +{nextNode.xpReward} XP
-                    </Text>
-                  </View>
-                </View>
-
-                <Text
-                  style={{
-                    color: "white",
-                    fontSize: fs(20),
-                    fontWeight: "800",
-                    fontFamily: "Inter_700Bold",
-                    marginTop: 8,
-                    lineHeight: fs(20) * 1.25,
-                  }}
-                  numberOfLines={2}
-                >
-                  {nextNode.theoryTitle ?? nextNode.label}
-                </Text>
-                <Text
-                  style={{
-                    color: "rgba(255,255,255,0.88)",
-                    fontSize: fs(13),
-                    fontWeight: "700",
-                    marginTop: 8,
-                  }}
-                >
-                  Продолжить урок →
-                </Text>
-                {nextNode.questions && (
-                  <Text
-                    style={{
-                      color: "rgba(255,255,255,0.65)",
-                      fontSize: fs(12),
-                      marginTop: 4,
-                    }}
-                  >
-                    {nextNode.questions.length} вопросов
-                  </Text>
-                )}
-              </View>
-
-              {/* Play button */}
-              <View style={styles.playBtn}>
-                <Feather name="play" size={22} color={colors.primary} />
-              </View>
-            </LinearGradient>
-          </TouchableOpacity>
-        ) : (
-          <View
-            style={[
-              styles.doneCard,
-              {
-                backgroundColor: colors.green + "15",
-                borderColor: colors.green + "30",
-                borderRadius: colors.radius,
-              },
-            ]}
-          >
-            <Text style={{ fontSize: 28 }}>🎉</Text>
+        <View style={[styles.dailyCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+          <View style={styles.dailyTop}>
+            <View style={[styles.dailyIcon, { backgroundColor: "#FFF3D9" }]}><Feather name="sun" size={17} color="#E9A43A" /></View>
             <View style={{ flex: 1 }}>
-              <Text
-                style={{
-                  color: colors.foreground,
-                  fontSize: fs(16),
-                  fontWeight: "700",
-                }}
-              >
-                Курс завершён!
-              </Text>
-              <Text
-                style={{
-                  color: colors.subForeground,
-                  fontSize: fs(13),
-                  marginTop: 2,
-                }}
-              >
-                Все уроки пройдены. Ты звезда!
-              </Text>
+              <Text style={[styles.cardTitle, { color: colors.foreground, fontSize: fs(15) }]}>Ритм на сегодня</Text>
+              <Text style={[styles.cardSub, { color: colors.mutedForeground }]}>{userStats.dailyXp >= dailyGoal ? "Цель закрыта — красавчик!" : "Чуть-чуть практики каждый день"}</Text>
             </View>
+            <Text style={[styles.dailyCount, { color: colors.foreground }]}>{userStats.dailyXp}<Text style={{ color: colors.mutedForeground }}> / {dailyGoal}</Text></Text>
           </View>
-        )}
-
-        {/* ── DAILY GOAL ── */}
-        <View
-          style={[
-            styles.card,
-            {
-              backgroundColor: colors.card,
-              borderColor: colors.border,
-              borderRadius: colors.radius,
-              shadowColor: "#000",
-              shadowOpacity: 0.04,
-              shadowRadius: 8,
-              elevation: 2,
-            },
-          ]}
-        >
-          <View style={styles.cardHeader}>
-            <View
-              style={[
-                styles.cardIconCircle,
-                { backgroundColor: colors.amber + "20" },
-              ]}
-            >
-              <Text style={{ fontSize: 16 }}>🎯</Text>
-            </View>
-            <Text
-              style={{
-                flex: 1,
-                color: colors.foreground,
-                fontSize: fs(15),
-                fontWeight: "700",
-                fontFamily: "Inter_700Bold",
-              }}
-            >
-              Дневная цель
-            </Text>
-            <Text
-              style={{
-                color: colors.amber,
-                fontSize: fs(15),
-                fontWeight: "800",
-              }}
-            >
-              {userStats.dailyXp} / {goal} XP
-            </Text>
+          <View style={[styles.progressTrack, { backgroundColor: colors.track }]}>
+            <View style={[styles.progressFill, { width: `${Math.max(4, dailyPct * 100)}%` }]} />
           </View>
-
-          <View
-            style={[styles.progressTrack, { backgroundColor: colors.track }]}
-          >
-            <RNAnimated.View
-              style={[
-                styles.progressFill,
-                { width: dailyBarWidth, backgroundColor: colors.amber },
-              ]}
-            />
-          </View>
-
-          <View style={styles.goalFooter}>
-            {userStats.dailyXp >= goal ? (
-              <View style={styles.goalDoneRow}>
-                <Feather name="check-circle" size={14} color={colors.green} />
-                <Text
-                  style={{
-                    color: colors.green,
-                    fontSize: fs(13),
-                    fontWeight: "600",
-                  }}
-                >
-                  Цель выполнена! 🎉
-                </Text>
-              </View>
-            ) : (
-              <Text style={{ color: colors.mutedForeground, fontSize: fs(13) }}>
-                Ещё {goal - userStats.dailyXp} XP для выполнения цели
-              </Text>
-            )}
-            {/* Paper plane deco */}
-            <Text style={{ fontSize: 22, opacity: 0.35 }}>🛸</Text>
+          <View style={styles.dailyBottom}>
+            <Text style={[styles.dailyFoot, { color: colors.subForeground }]}>{Math.max(0, dailyGoal - userStats.dailyXp)} XP до личного рекорда</Text>
+            <View style={styles.daysPill}><Feather name="calendar" size={12} color="#52729A" /><Text style={styles.daysText}>{russianCount(daysUntilOge(), "день", "дня", "дней")} до ОГЭ</Text></View>
           </View>
         </View>
 
-        {/* ── STATS GRID 2×2 ── */}
-        <View style={styles.statsGrid}>
-          {/* Chapters */}
-          <View
-            style={[
-              styles.statCard,
-              {
-                backgroundColor: colors.green + "12",
-                borderColor: colors.green + "28",
-                borderRadius: colors.radius,
-              },
-            ]}
-          >
-            <View
-              style={[
-                styles.statCardIcon,
-                { backgroundColor: colors.green + "22" },
-              ]}
-            >
-              <Feather name="map" size={16} color={colors.green} />
-            </View>
-            <Text
-              style={{
-                color: colors.foreground,
-                fontSize: fs(26),
-                fontWeight: "900",
-                fontFamily: "Inter_700Bold",
-              }}
-            >
-              {completedChapters}/{chapters.length}
-            </Text>
-            <Text
-              style={{
-                color: colors.subForeground,
-                fontSize: fs(12),
-                marginTop: 2,
-              }}
-            >
-              Глав пройдено
-            </Text>
-            <Text
-              style={{
-                position: "absolute",
-                bottom: 8,
-                right: 10,
-                fontSize: 34,
-                opacity: 0.18,
-              }}
-            >
-              ⛰️
-            </Text>
-          </View>
+        <PenguinCareCard colors={colors} fs={fs} dailyXp={userStats.dailyXp} dailyGoal={dailyGoal} studentName={userStats.name} />
 
-          {/* Accuracy */}
-          <View
-            style={[
-              styles.statCard,
-              {
-                backgroundColor: colors.amber + "12",
-                borderColor: colors.amber + "28",
-                borderRadius: colors.radius,
-              },
-            ]}
-          >
-            <View
-              style={[
-                styles.statCardIcon,
-                { backgroundColor: colors.amber + "22" },
-              ]}
-            >
-              <Feather name="target" size={16} color={colors.amber} />
-            </View>
-            <Text
-              style={{
-                color: colors.foreground,
-                fontSize: fs(26),
-                fontWeight: "900",
-                fontFamily: "Inter_700Bold",
-              }}
-            >
-              {userStats.totalAnswers > 0 ? `${accuracy}%` : "—"}
-            </Text>
-            <Text
-              style={{
-                color: colors.subForeground,
-                fontSize: fs(12),
-                marginTop: 2,
-              }}
-            >
-              Точность
-            </Text>
-            <Text
-              style={{
-                position: "absolute",
-                bottom: 8,
-                right: 10,
-                fontSize: 34,
-                opacity: 0.18,
-              }}
-            >
-              🎯
-            </Text>
-          </View>
-
-          {/* Tasks */}
-          <View
-            style={[
-              styles.statCard,
-              {
-                backgroundColor: colors.primary + "10",
-                borderColor: colors.primary + "25",
-                borderRadius: colors.radius,
-              },
-            ]}
-          >
-            <View
-              style={[
-                styles.statCardIcon,
-                { backgroundColor: colors.primary + "20" },
-              ]}
-            >
-              <Feather name="check-circle" size={16} color={colors.primary} />
-            </View>
-            <Text
-              style={{
-                color: colors.foreground,
-                fontSize: fs(26),
-                fontWeight: "900",
-                fontFamily: "Inter_700Bold",
-              }}
-            >
-              {userStats.solvedTasks}
-            </Text>
-            <Text
-              style={{
-                color: colors.subForeground,
-                fontSize: fs(12),
-                marginTop: 2,
-              }}
-            >
-              Заданий
-            </Text>
-            <Text
-              style={{
-                position: "absolute",
-                bottom: 8,
-                right: 10,
-                fontSize: 34,
-                opacity: 0.18,
-              }}
-            >
-              ✅
-            </Text>
-          </View>
-
-          {/* League */}
-          <View
-            style={[
-              styles.statCard,
-              {
-                backgroundColor: "#F59E0B12",
-                borderColor: "#F59E0B28",
-                borderRadius: colors.radius,
-              },
-            ]}
-          >
-            <View
-              style={[styles.statCardIcon, { backgroundColor: "#F59E0B22" }]}
-            >
-              <Feather name="award" size={16} color="#F59E0B" />
-            </View>
-            <Text
-              style={{
-                color: colors.foreground,
-                fontSize: fs(18),
-                fontWeight: "900",
-                fontFamily: "Inter_700Bold",
-              }}
-            >
-              {LEAGUE_NAMES[userStats.league - 1]}
-            </Text>
-            <Text
-              style={{
-                color: colors.subForeground,
-                fontSize: fs(12),
-                marginTop: 2,
-              }}
-            >
-              Лига
-            </Text>
-            <Text
-              style={{
-                position: "absolute",
-                bottom: 8,
-                right: 10,
-                fontSize: 34,
-                opacity: 0.18,
-              }}
-            >
-              🏆
-            </Text>
-          </View>
+        <View style={styles.sectionHeading}>
+          <View><Text style={[styles.kicker, { color: colors.primary }]}>ТВОЯ ЭКСПЕДИЦИЯ</Text><Text style={[styles.sectionTitle, { color: colors.foreground, fontSize: fs(19) }]}>Растёшь с каждым шагом</Text></View>
+          <Pressable onPress={() => router.push("/(tabs)/path")} hitSlop={8} style={styles.linkButton}><Text style={[styles.linkText, { color: colors.primary }]}>К карте</Text><Feather name="arrow-right" size={14} color={colors.primary} /></Pressable>
+        </View>
+        <View style={styles.statsRow}>
+          <MiniStat icon="check-circle" tint="#2A9B79" value={`${completeCount}`} label={russianCount(completeCount, "урок", "урока", "уроков").replace(/^\d+\s/, "")} colors={colors} />
+          <MiniStat icon="target" tint="#E5A33B" value={`${accuracy}%`} label="точность" colors={colors} />
+          <MiniStat icon="zap" tint="#E37463" value={`${userStats.streak}`} label={`${russianCount(userStats.streak, "день", "дня", "дней").replace(/^\d+\s/, "")} подряд`} colors={colors} />
         </View>
 
-        {/* ── MATH TIP OF THE DAY ── */}
-        <View
-          style={[
-            styles.tipCard,
-            {
-              backgroundColor: colors.card,
-              borderColor: colors.primary + "30",
-              borderRadius: colors.radius,
-            },
-          ]}
-        >
-          <View
-            style={[
-              styles.tipHeader,
-              { backgroundColor: colors.primary + "14" },
-            ]}
-          >
-            <Text style={{ fontSize: 16 }}>{ogeTip.icon}</Text>
-            <Text
-              style={{
-                color: colors.primary,
-                fontSize: fs(12),
-                fontWeight: "700",
-                letterSpacing: 0.4,
-              }}
-            >
-              СОВЕТ ДНЯ
-            </Text>
-            <View style={{ flex: 1 }} />
-            <Feather name="book-open" size={13} color={colors.primary + "80"} />
-          </View>
-          <View style={styles.tipBody}>
-            <Text
-              style={{
-                color: colors.foreground,
-                fontSize: fs(14),
-                fontWeight: "700",
-                fontFamily: "Inter_700Bold",
-                marginBottom: 4,
-              }}
-            >
-              {ogeTip.title}
-            </Text>
-            <Text
-              style={{
-                color: colors.subForeground,
-                fontSize: fs(13),
-                lineHeight: fs(13) * 1.5,
-              }}
-            >
-              {ogeTip.body}
-            </Text>
-          </View>
-        </View>
-
-        {/* ── CHAPTER PROGRESS ── */}
-        <View
-          style={[
-            styles.card,
-            {
-              backgroundColor: colors.card,
-              borderColor: colors.border,
-              borderRadius: colors.radius,
-            },
-          ]}
-        >
-          <View style={styles.cardHeader}>
-            <Text
-              style={{
-                flex: 1,
-                color: colors.foreground,
-                fontSize: fs(15),
-                fontWeight: "700",
-                fontFamily: "Inter_700Bold",
-              }}
-            >
-              📚 Прогресс по разделам
-            </Text>
-          </View>
-          {chapters.map((ch) => {
-            const done = ch.nodes.filter((n) =>
-              userStats.completedNodeIds.includes(n.id),
-            ).length;
-            const pct = done / ch.nodes.length;
-            return (
-              <View key={ch.id} style={styles.chRow}>
-                <View
-                  style={[styles.chDot, { backgroundColor: ch.color + "25" }]}
-                >
-                  <Feather
-                    name={ch.iconName as any}
-                    size={13}
-                    color={ch.color}
-                  />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <View
-                    style={{
-                      flexDirection: "row",
-                      justifyContent: "space-between",
-                      marginBottom: 5,
-                    }}
-                  >
-                    <Text
-                      style={{
-                        color: colors.foreground,
-                        fontSize: fs(13),
-                        fontWeight: "600",
-                      }}
-                      numberOfLines={1}
-                    >
-                      {ch.title}
-                    </Text>
-                    <Text
-                      style={{
-                        color: pct === 1 ? colors.green : colors.subForeground,
-                        fontSize: fs(12),
-                        fontWeight: "700",
-                      }}
-                    >
-                      {done}/{ch.nodes.length}
-                    </Text>
-                  </View>
-                  <View
-                    style={[styles.chBar, { backgroundColor: colors.track }]}
-                  >
-                    <View
-                      style={[
-                        styles.chFill,
-                        { backgroundColor: ch.color, width: `${pct * 100}%` },
-                      ]}
-                    />
-                  </View>
-                </View>
-              </View>
-            );
-          })}
+        <View style={[styles.tipCard, { backgroundColor: "#EAF4FF", borderColor: "#D6E8FA" }]}>
+          <View style={styles.tipTop}><View style={styles.tipIcon}><Feather name="bookmark" size={16} color="#3579BD" /></View><Text style={styles.tipEyebrow}>МИНУТКА МАТЕМАТИКИ</Text><Text style={styles.tipTag}>{tip[0]}</Text></View>
+          <Text style={[styles.tipText, { fontSize: fs(14) }]}>{tip[1]}</Text>
         </View>
       </ScrollView>
     </View>
   );
 }
 
+function MiniStat({ icon, tint, value, label, colors }: { icon: keyof typeof Feather.glyphMap; tint: string; value: string; label: string; colors: any }) {
+  return <View style={[styles.miniStat, { backgroundColor: colors.card, borderColor: colors.border }]}><View style={[styles.miniIcon, { backgroundColor: `${tint}18` }]}><Feather name={icon} size={15} color={tint} /></View><Text style={[styles.miniValue, { color: colors.foreground }]}>{value}</Text><Text style={[styles.miniLabel, { color: colors.mutedForeground }]}>{label}</Text></View>;
+}
+
 const styles = StyleSheet.create({
-  root: { flex: 1 },
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: 20,
-    paddingBottom: 16,
-    width: "100%",
-    maxWidth: 720,
-    alignSelf: "center",
-  },
-  statPill: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 5,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 20,
-    borderWidth: 1,
-  },
-  content: {
-    paddingHorizontal: 20,
-    gap: 16,
-    width: "100%",
-    maxWidth: 700,
-    alignSelf: "center",
-  },
-
-  // Lesson card
-  lessonCard: {
-    flexDirection: "row",
-    alignItems: "center",
-    padding: 21,
-    gap: 14,
-    minHeight: 142,
-  },
-  lessonBlob: { position: "absolute" },
-  lessonLeft: { flex: 1, gap: 4 },
-  lessonTags: { flexDirection: "row", gap: 8, flexWrap: "wrap" },
-  lessonTypePill: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 5,
-    backgroundColor: "rgba(255,255,255,0.2)",
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 20,
-  },
-  lessonXpPill: {
-    backgroundColor: "rgba(0,0,0,0.22)",
-    paddingHorizontal: 9,
-    paddingVertical: 4,
-    borderRadius: 20,
-  },
-  playBtn: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    backgroundColor: "#FFFFFF",
-    alignItems: "center",
-    justifyContent: "center",
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.62)",
-  },
-
-  // Done card
-  doneCard: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 14,
-    padding: 18,
-    borderWidth: 1,
-  },
-
-  // Generic card
-  card: {
-    padding: 18,
-    borderWidth: 1,
-    gap: 14,
-    shadowColor: "#173546",
-    shadowOpacity: 0.035,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 5 },
-    elevation: 2,
-  },
-  cardHeader: { flexDirection: "row", alignItems: "center", gap: 10 },
-  cardIconCircle: {
-    width: 34,
-    height: 34,
-    borderRadius: 10,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-
-  // Daily goal
-  progressTrack: { height: 8, borderRadius: 4, overflow: "hidden" },
-  progressFill: { height: "100%", borderRadius: 4 },
-  goalFooter: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-  },
-  goalDoneRow: { flexDirection: "row", alignItems: "center", gap: 6 },
-
-  // Streak
-  // Stats grid
-  statsGrid: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
-  statCard: {
-    flexBasis: "47%",
-    flexGrow: 1,
-    padding: 14,
-    borderWidth: 1,
-    minHeight: 110,
-    overflow: "hidden",
-    position: "relative",
-  },
-  statCardIcon: {
-    width: 32,
-    height: 32,
-    borderRadius: 9,
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: 8,
-  },
-
-  // Chapter progress
-  chRow: { flexDirection: "row", alignItems: "center", gap: 10 },
-  chDot: {
-    width: 30,
-    height: 30,
-    borderRadius: 9,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  chBar: { height: 5, borderRadius: 3, overflow: "hidden" },
-  chFill: { height: "100%", borderRadius: 3 },
-
-  // OGE countdown
-  ogeCard: {
-    flexDirection: "row",
-    alignItems: "center",
-    padding: 16,
-    gap: 14,
-    borderWidth: 1,
-  },
-  ogeIconWrap: {
-    width: 50,
-    height: 50,
-    borderRadius: 14,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  ogeRight: { alignItems: "center", justifyContent: "center" },
-
-  // Math tip
-  tipCard: { borderWidth: 1, overflow: "hidden" },
-  tipHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-  },
-  tipBody: { padding: 16 },
+  root: { flex: 1 }, content: { paddingHorizontal: 20, gap: 16, width: "100%", maxWidth: 700, alignSelf: "center" },
+  topline: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 1 }, kicker: { fontSize: 10, fontFamily: "Inter_700Bold", letterSpacing: 1.4, marginBottom: 5 }, greeting: { fontFamily: "Inter_700Bold", fontWeight: "800" },
+  xpBadge: { height: 38, flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 12, borderRadius: 16, borderWidth: 1 }, xpText: { fontFamily: "Inter_700Bold", fontSize: 13 },
+  mission: { minHeight: 320, padding: 20, borderRadius: 28, overflow: "hidden", position: "relative", shadowColor: "#142A50", shadowOpacity: 0.18, shadowRadius: 20, shadowOffset: { width: 0, height: 11 }, elevation: 5 },
+  orbitOne: { position: "absolute", width: 250, height: 250, borderRadius: 140, borderWidth: 1, borderColor: "#BBDFFF12", right: -80, top: 20 }, orbitTwo: { position: "absolute", width: 185, height: 185, borderRadius: 100, borderWidth: 1, borderColor: "#BBDFFF14", right: -46, top: 54 },
+  missionTop: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" }, missionLabel: { flexDirection: "row", alignItems: "center", gap: 6 }, missionLabelText: { color: "#B9D8F4", fontFamily: "Inter_700Bold", fontSize: 10, letterSpacing: 1.2 }, missionReward: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 12, backgroundColor: "#FFFFFF18" }, rewardText: { color: "#FFE3A0", fontSize: 11, fontFamily: "Inter_700Bold" },
+  missionTitle: { color: "#FFFFFF", fontFamily: "Inter_700Bold", fontWeight: "800", lineHeight: 29, width: "70%", marginTop: 16 }, missionSubtitle: { color: "#C2D7EC", fontFamily: "Inter_400Regular", fontSize: 12, marginTop: 5, width: "70%" },
+  mascotStage: { position: "absolute", right: 4, top: 69, width: 164, height: 183, alignItems: "center", justifyContent: "center" }, mascotHalo: { position: "absolute", width: 130, height: 130, borderRadius: 70, backgroundColor: "#D7EDFF15", borderColor: "#D7EDFF20", borderWidth: 1, bottom: 20 }, mascotHint: { color: "#C4DDF5", fontSize: 9, fontFamily: "Inter_500Medium", marginTop: -7 }, speechBubble: { position: "absolute", zIndex: 2, top: -12, left: -12, backgroundColor: "#F6FBFF", borderRadius: 14, paddingHorizontal: 11, paddingVertical: 7, maxWidth: 132, shadowColor: "#071B37", shadowOpacity: 0.15, shadowRadius: 8, elevation: 3 }, speechText: { color: "#214167", fontSize: 10, fontFamily: "Inter_700Bold" },
+  startButton: { height: 51, marginTop: 22, borderRadius: 17, backgroundColor: "#F4F9FF", paddingLeft: 17, paddingRight: 7, flexDirection: "row", justifyContent: "space-between", alignItems: "center", width: "62%" }, startButtonText: { color: "#17365F", fontFamily: "Inter_700Bold", fontSize: 13 }, startIcon: { width: 37, height: 37, borderRadius: 13, backgroundColor: "#DCEBFA", alignItems: "center", justifyContent: "center" }, pressed: { opacity: 0.82, transform: [{ scale: 0.985 }] },
+  missionFooter: { flexDirection: "row", alignItems: "center", gap: 7, marginTop: 22 }, footerDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: "#9DD3FF" }, missionFooterText: { color: "#C4D8EC", fontSize: 10, fontFamily: "Inter_500Medium" }, footerTrack: { flex: 1, height: 4, borderRadius: 4, backgroundColor: "#FFFFFF24", overflow: "hidden" }, footerFill: { height: 4, borderRadius: 4, backgroundColor: "#A4D7FF" },
+  dailyCard: { borderWidth: 1, borderRadius: 22, padding: 15, gap: 12 }, dailyTop: { flexDirection: "row", alignItems: "center", gap: 10 }, dailyIcon: { width: 38, height: 38, borderRadius: 13, alignItems: "center", justifyContent: "center" }, cardTitle: { fontFamily: "Inter_700Bold" }, cardSub: { fontSize: 10, marginTop: 2 }, dailyCount: { fontFamily: "Inter_700Bold", fontSize: 13 }, progressTrack: { height: 8, borderRadius: 5, overflow: "hidden" }, progressFill: { height: "100%", borderRadius: 5, backgroundColor: "#F1B448" }, dailyBottom: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 7 }, dailyFoot: { fontSize: 10, flex: 1 }, daysPill: { flexDirection: "row", alignItems: "center", gap: 4, backgroundColor: "#EDF4FB", paddingHorizontal: 8, paddingVertical: 5, borderRadius: 9 }, daysText: { color: "#52729A", fontSize: 9, fontFamily: "Inter_700Bold" },
+  sectionHeading: { marginTop: 2, flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between" }, sectionTitle: { fontFamily: "Inter_700Bold", fontWeight: "800" }, linkButton: { flexDirection: "row", alignItems: "center", gap: 4, paddingBottom: 3 }, linkText: { fontFamily: "Inter_700Bold", fontSize: 11 }, statsRow: { flexDirection: "row", gap: 9 }, miniStat: { flex: 1, borderWidth: 1, borderRadius: 18, padding: 11, minHeight: 98 }, miniIcon: { width: 29, height: 29, borderRadius: 10, alignItems: "center", justifyContent: "center", marginBottom: 8 }, miniValue: { fontSize: 18, fontFamily: "Inter_700Bold" }, miniLabel: { fontSize: 9, marginTop: 2 },
+  tipCard: { borderWidth: 1, borderRadius: 20, padding: 15, gap: 10 }, tipTop: { flexDirection: "row", alignItems: "center", gap: 7 }, tipIcon: { width: 28, height: 28, borderRadius: 9, backgroundColor: "#D9EBFB", alignItems: "center", justifyContent: "center" }, tipEyebrow: { flex: 1, color: "#557A9E", fontFamily: "Inter_700Bold", fontSize: 9, letterSpacing: 0.6 }, tipTag: { backgroundColor: "#D6E9FB", color: "#3579BD", fontFamily: "Inter_700Bold", fontSize: 9, borderRadius: 8, paddingHorizontal: 7, paddingVertical: 4 }, tipText: { color: "#244766", fontFamily: "Inter_500Medium", lineHeight: 21 },
 });
+

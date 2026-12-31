@@ -1,461 +1,77 @@
-import React from "react";
-import {
-  View,
-  Text,
-  ScrollView,
-  StyleSheet,
-  Platform,
-  TouchableOpacity,
-  useWindowDimensions,
-} from "react-native";
+import React, { useState } from "react";
+import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { Feather } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
-import Svg, { Path as SvgPath } from "react-native-svg";
 import { useApp } from "@/contexts/AppContext";
 import { useTheme } from "@/hooks/useTheme";
-import LessonNodeButton from "@/components/LessonNodeButton";
-import Mascot from "@/components/Mascot";
-import { chapters } from "@/data/curriculum";
-
-const CONTENT_PAD = 24;
-const NODE_PAD = 16;
-const NODE_SIZE = 78;
-const CONNECTOR_H = 68;
-
-function BezierConnector({
-  fromLeft,
-  toLeft,
-  done,
-  color,
-  trackColor,
-  contentWidth,
-}: {
-  fromLeft: boolean;
-  toLeft: boolean;
-  done: boolean;
-  color: string;
-  trackColor: string;
-  contentWidth: number;
-}) {
-  const leftCenter = NODE_PAD + NODE_SIZE / 2;
-  const rightCenter = contentWidth - NODE_PAD - NODE_SIZE / 2;
-  const x0 = fromLeft ? leftCenter : rightCenter;
-  const x1 = toLeft ? leftCenter : rightCenter;
-  const cx0 = x0;
-  const cy0 = CONNECTOR_H * 0.42;
-  const cx1 = x1;
-  const cy1 = CONNECTOR_H * 0.58;
-  const d = `M ${x0} 0 C ${cx0} ${cy0} ${cx1} ${cy1} ${x1} ${CONNECTOR_H}`;
-
-  return (
-    <Svg width={contentWidth} height={CONNECTOR_H}>
-      <SvgPath
-        d={d}
-        stroke={done ? color : trackColor}
-        strokeWidth={done ? 3.5 : 2.5}
-        fill="none"
-        strokeDasharray={done ? undefined : "9 7"}
-        strokeLinecap="round"
-        strokeOpacity={done ? 0.75 : 0.45}
-      />
-    </Svg>
-  );
-}
+import { chapters, LessonNode } from "@/data/curriculum";
+import { russianCount } from "@/utils/russianCount";
 
 export default function PathScreen() {
   const { colors, fs } = useTheme();
   const insets = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
   const router = useRouter();
-  const { userStats, nodeStatus, settings } = useApp();
-
-  const pt = insets.top + (Platform.OS === "web" ? 10 : 0);
-  const pb = insets.bottom;
-  const contentWidth = Math.max(280, Math.min(width, 700) - CONTENT_PAD * 2);
-  const totalNodes = chapters.reduce((s, c) => s + c.nodes.length, 0);
-  const totalDone = userStats.completedNodeIds.length;
-  const overallPct = Math.round((totalDone / totalNodes) * 100);
+  const { userStats, nodeStatus } = useApp();
+  const total = chapters.reduce((sum, item) => sum + item.nodes.length, 0);
+  const completed = chapters.reduce((sum, item) => sum + item.nodes.filter((node) => nodeStatus(node.id) === "done").length, 0);
+  const currentChapter = chapters.find((item) => item.nodes.some((node) => nodeStatus(node.id) === "active"))?.id ?? chapters[0]?.id;
+  const [expanded, setExpanded] = useState<string | null>(currentChapter);
+  const percent = total ? Math.round((completed / total) * 100) : 0;
 
   return (
-    <View style={[styles.container, { backgroundColor: colors.background }]}>
-      {/* Header */}
-      <View style={[styles.header, { paddingTop: pt + 8 }]}>
-        <View style={[styles.headerIconWrap, { backgroundColor: colors.primary + "22" }]}>
-          <Feather name="map" size={18} color={colors.primary} />
-        </View>
-        <Text style={[styles.headerTitle, { color: colors.foreground, fontSize: fs(20) }]}>
-          Твой путь к ОГЭ
-        </Text>
-        <View style={[styles.overallBadge, { backgroundColor: colors.card, borderColor: colors.border }]}>
-          <Text style={[styles.overallText, { color: colors.primary, fontSize: fs(14) }]}>
-            {overallPct}%
-          </Text>
-          <Text style={[styles.overallSub, { color: colors.mutedForeground, fontSize: fs(10) }]}>
-            {totalDone}/{totalNodes}
-          </Text>
-        </View>
-      </View>
+    <View style={[styles.root, { backgroundColor: colors.background }]}>
+      <ScrollView contentContainerStyle={[styles.content, { paddingTop: insets.top + (Platform.OS === "web" ? 20 : 12), paddingBottom: insets.bottom + 110 }]} showsVerticalScrollIndicator={false}>
+        <View style={styles.heading}><Text style={[styles.eyebrow, { color: colors.primary }]}>КАРТА ЭКСПЕДИЦИИ</Text><Text style={[styles.title, { color: colors.foreground, fontSize: fs(25) }]}>Твой путь</Text><Text style={[styles.subtitle, { color: colors.subForeground }]}>Каждый остров — новая тема. Пройди маршрут в своём темпе.</Text></View>
 
-      {/* Overall progress bar */}
-      <View style={[styles.progressBarWrap, { paddingHorizontal: CONTENT_PAD, paddingBottom: 14, width: "100%", maxWidth: 700, alignSelf: "center" }]}>
-        <View style={{ flexDirection: "row", justifyContent: "space-between", marginBottom: 6 }}>
-          <Text style={{ color: colors.subForeground, fontSize: fs(12) }}>
-            Общий прогресс курса
-          </Text>
-          <Text style={{ color: colors.primary, fontSize: fs(12), fontWeight: "700" }}>
-            {totalDone} из {totalNodes} уроков
-          </Text>
-        </View>
-        <View style={{ height: 10, backgroundColor: colors.track, borderRadius: 8, overflow: "hidden" }}>
-          <LinearGradient
-            colors={[colors.primary, colors.primary + "BB"]}
-            start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}
-            style={{ width: `${Math.max(overallPct, 2)}%`, height: "100%", borderRadius: 8 }}
-          />
-        </View>
-      </View>
+        <LinearGradient colors={["#142A50", "#224B7B", "#3474AA"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.mapCard}>
+          <View style={styles.mapGlow} />
+          <View style={styles.mapTop}><View style={styles.mapIcon}><Feather name="map" size={17} color="#BFE2FF" /></View><View style={{ flex: 1 }}><Text style={styles.mapLabel}>ОБЩИЙ МАРШРУТ</Text><Text style={styles.mapTitle}>К ОГЭ без паники</Text></View><View style={styles.mapPercent}><Text style={styles.percentValue}>{percent}%</Text><Text style={styles.percentLabel}>пути</Text></View></View>
+          <View style={styles.mapTrack}><View style={[styles.mapFill, { width: `${Math.max(3, percent)}%` }]} /></View>
+          <View style={styles.mapFooter}><Text style={styles.mapFooterText}>{completed} из {total} шагов пройдено</Text><View style={styles.mapFooterTag}><Feather name="award" size={12} color="#FFE29C" /><Text style={styles.mapFooterTagText}>{userStats.xp} XP</Text></View></View>
+        </LinearGradient>
 
-      <ScrollView
-        contentContainerStyle={[styles.content, { paddingBottom: pb + 110 }]}
-        showsVerticalScrollIndicator={false}
-      >
-        {chapters.map((chapter, chIdx) => {
-          const doneCh = chapter.nodes.filter((n) =>
-            userStats.completedNodeIds.includes(n.id)
-          ).length;
-          const totalCh = chapter.nodes.length;
-          const pct = Math.round((doneCh / totalCh) * 100);
-          const isUnlocked =
-            chIdx === 0 ||
-            chapters[chIdx - 1].nodes.every((n) =>
-              userStats.completedNodeIds.includes(n.id)
-            );
-          const isDone = doneCh === totalCh;
+        <View style={styles.sectionHeading}><View><Text style={[styles.eyebrow, { color: colors.primary }]}>ТВОИ ОСТАНОВКИ</Text><Text style={[styles.sectionTitle, { color: colors.foreground, fontSize: fs(19) }]}>Выбери главу</Text></View><View style={[styles.chapterCount, { backgroundColor: colors.secondary }]}><Text style={[styles.chapterCountText, { color: colors.primary }]}>{russianCount(chapters.length, "глава", "главы", "глав")}</Text></View></View>
 
-          return (
-            <View key={chapter.id} style={styles.chapterSection}>
-              {/* Chapter Banner — uses theme colors, no hardcoded dark values */}
-              <LinearGradient
-                colors={
-                  isUnlocked
-                    ? [chapter.color + "28", chapter.color + "08"]
-                    : [colors.secondary, colors.card]
-                }
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
-                style={[
-                  styles.chapterBanner,
-                  {
-                    borderColor: isUnlocked
-                      ? chapter.color + "38"
-                      : colors.border,
-                  },
-                ]}
-              >
-                <View
-                  style={[
-                    styles.chapterIconCircle,
-                    {
-                      backgroundColor: isUnlocked
-                        ? chapter.color + "30"
-                        : colors.track,
-                    },
-                  ]}
-                >
-                  <Feather
-                    name={
-                      isDone
-                        ? "check-circle"
-                        : isUnlocked
-                        ? (chapter.iconName as any)
-                        : "lock"
-                    }
-                    size={18}
-                    color={
-                      isDone
-                        ? chapter.color
-                        : isUnlocked
-                        ? chapter.color
-                        : colors.mutedForeground
-                    }
-                  />
-                </View>
-
-                <View style={styles.chapterInfo}>
-                  <Text
-                    style={[
-                      styles.chapterName,
-                      {
-                        color: isUnlocked
-                          ? colors.foreground
-                          : colors.mutedForeground,
-                        fontSize: fs(14),
-                      },
-                    ]}
-                  >
-                    {chapter.title}
-                  </Text>
-                  <Text
-                    style={[
-                      styles.chapterDesc,
-                      { color: colors.subForeground, fontSize: fs(11) },
-                    ]}
-                  >
-                    {chapter.description}
-                  </Text>
-                </View>
-
-                <View style={styles.chapterRight}>
-                  <Text
-                    style={[
-                      styles.chapterPct,
-                      {
-                        color: isDone
-                          ? chapter.color
-                          : isUnlocked
-                          ? colors.foreground
-                          : colors.mutedForeground,
-                        fontSize: fs(14),
-                      },
-                    ]}
-                  >
-                    {pct}%
-                  </Text>
-                  <View style={styles.progressDots}>
-                    {chapter.nodes.map((n) => {
-                      const s = nodeStatus(n.id);
-                      return (
-                        <View
-                          key={n.id}
-                          style={[
-                            styles.progressDot,
-                            {
-                              backgroundColor:
-                                s === "done"
-                                  ? chapter.color
-                                  : s === "active"
-                                  ? chapter.color + "60"
-                                  : colors.track,
-                            },
-                          ]}
-                        />
-                      );
-                    })}
-                  </View>
-                </View>
-              </LinearGradient>
-
-              {/* Nodes + Connectors */}
-              <View style={styles.nodesWrap}>
-                {chapter.nodes.map((node, idx) => {
-                  const status = nodeStatus(node.id);
-                  const isLeft = idx % 2 === 0;
-                  const next = chapter.nodes[idx + 1];
-                  const nextIsLeft = (idx + 1) % 2 === 0;
-                  const connDone = next
-                    ? nodeStatus(next.id) !== "locked"
-                    : false;
-
-                  return (
-                    <View key={node.id}>
-                      {status === "active" && (
-                        <View
-                          style={[
-                            styles.hereRow,
-                            {
-                              justifyContent: isLeft
-                                ? "flex-start"
-                                : "flex-end",
-                            },
-                          ]}
-                        >
-                          <View style={styles.herePad}>
-                            <View
-                              style={[
-                                styles.hereBubble,
-                                { backgroundColor: chapter.color },
-                              ]}
-                            >
-                              <Mascot type={settings.mascot} size={26} />
-                              <Text style={[styles.hereText, { fontSize: fs(12) }]}>
-                                Ты здесь!
-                              </Text>
-                            </View>
-                            <View
-                              style={[
-                                styles.hereTail,
-                                {
-                                  borderTopColor: chapter.color,
-                                  alignSelf: isLeft ? "flex-start" : "flex-end",
-                                  marginLeft: isLeft ? 16 : 0,
-                                  marginRight: isLeft ? 0 : 16,
-                                },
-                              ]}
-                            />
-                          </View>
-                        </View>
-                      )}
-
-                      <View
-                        style={[
-                          styles.nodeRow,
-                          {
-                            justifyContent: isLeft
-                              ? "flex-start"
-                              : "flex-end",
-                          },
-                        ]}
-                      >
-                        <LessonNodeButton
-                          node={node}
-                          status={status}
-                          chapterColor={chapter.color}
-                          onPress={() => {
-                            if (status !== "locked") {
-                              router.push(`/lesson/${node.id}`);
-                            }
-                          }}
-                        />
-                      </View>
-
-                      {next && (
-                        <BezierConnector
-                          fromLeft={isLeft}
-                          toLeft={nextIsLeft}
-                          done={connDone}
-                          color={chapter.color}
-                          trackColor={colors.border}
-                          contentWidth={contentWidth}
-                        />
-                      )}
-                    </View>
-                  );
-                })}
+        <View style={styles.chapterList}>
+          {chapters.map((chapter, index) => {
+            const done = chapter.nodes.filter((node) => nodeStatus(node.id) === "done").length;
+            const active = chapter.nodes.some((node) => nodeStatus(node.id) === "active");
+            const chapterPercent = chapter.nodes.length ? Math.round((done / chapter.nodes.length) * 100) : 0;
+            const isOpen = expanded === chapter.id;
+            const locked = !active && done === 0 && index > 0 && chapters[index - 1].nodes.some((node) => nodeStatus(node.id) === "locked");
+            return (
+              <View key={chapter.id} style={[styles.chapterCard, { backgroundColor: colors.card, borderColor: active ? `${chapter.color}70` : colors.border }]}>
+                <Pressable onPress={() => setExpanded(isOpen ? null : chapter.id)} style={({ pressed }) => [styles.chapterButton, pressed && styles.pressed]} accessibilityRole="button" accessibilityState={{ expanded: isOpen }}>
+                  <View style={[styles.chapterIcon, { backgroundColor: locked ? colors.track : `${chapter.color}18` }]}><Feather name={(locked ? "lock" : chapter.iconName) as keyof typeof Feather.glyphMap} size={18} color={locked ? colors.mutedForeground : chapter.color} /></View>
+                  <View style={styles.chapterInfo}><View style={styles.chapterNameRow}><Text style={[styles.chapterName, { color: colors.foreground, fontSize: fs(14) }]} numberOfLines={1}>{chapter.title}</Text>{active ? <View style={styles.activePill}><View style={styles.activeDot} /><Text style={styles.activeText}>СЕЙЧАС</Text></View> : null}</View><Text style={[styles.chapterDescription, { color: colors.mutedForeground }]} numberOfLines={1}>{chapter.description}</Text><View style={[styles.chapterTrack, { backgroundColor: colors.track }]}><View style={[styles.chapterFill, { width: `${chapterPercent}%`, backgroundColor: chapter.color }]} /></View></View>
+                  <View style={styles.chapterMeta}><Text style={[styles.chapterPercent, { color: chapter.color }]}>{chapterPercent}%</Text><Feather name={isOpen ? "chevron-up" : "chevron-down"} size={15} color={colors.mutedForeground} /></View>
+                </Pressable>
+                {isOpen ? <View style={[styles.lessonList, { borderTopColor: colors.border }]}>{chapter.nodes.map((node, nodeIndex) => <LessonRow key={node.id} node={node} index={nodeIndex} status={nodeStatus(node.id)} color={chapter.color} colors={colors} fs={fs} onPress={() => nodeStatus(node.id) !== "locked" && router.push(`/lesson/${node.id}`)} />)}</View> : null}
               </View>
-            </View>
-          );
-        })}
+            );
+          })}
+        </View>
+        <View style={[styles.teacherNote, { backgroundColor: "#EAF4FF", borderColor: "#D6E8FA" }]}><Feather name="book-open" size={16} color="#3579BD" /><Text style={[styles.teacherNoteText, { fontSize: fs(11) }]}>Теория и задания в маршруте подготовлены преподавателями.</Text></View>
       </ScrollView>
     </View>
   );
 }
 
+function LessonRow({ node, index, status, color, colors, fs, onPress }: { node: LessonNode; index: number; status: "locked" | "active" | "done"; color: string; colors: any; fs: (value: number) => number; onPress: () => void }) {
+  const icon = status === "done" ? "check" : status === "locked" ? "lock" : node.type === "theory" ? "book-open" : node.type === "boss" ? "zap" : node.type === "practice" ? "edit-3" : "help-circle";
+  return <Pressable onPress={onPress} disabled={status === "locked"} style={({ pressed }) => [styles.lessonRow, status === "locked" && styles.locked, pressed && styles.pressed]}>
+    <View style={[styles.lessonIndex, { backgroundColor: status === "done" ? "#E8F5EF" : status === "active" ? `${color}18` : colors.track }]}><Feather name={icon} size={14} color={status === "done" ? "#2A9B79" : status === "active" ? color : colors.mutedForeground} /></View>
+    <View style={{ flex: 1 }}><Text style={[styles.lessonTitle, { color: status === "locked" ? colors.mutedForeground : colors.foreground, fontSize: fs(12) }]} numberOfLines={1}>{node.theoryTitle ?? node.label}</Text><Text style={[styles.lessonSub, { color: colors.mutedForeground }]}>{node.label} · {node.xpReward} XP</Text></View>
+    {status === "active" ? <View style={[styles.goPill, { backgroundColor: color }]}><Text style={styles.goText}>ИДТИ</Text><Feather name="arrow-right" size={11} color="white" /></View> : status === "done" ? <Text style={styles.doneLabel}>готово</Text> : <Text style={[styles.stepNumber, { color: colors.mutedForeground }]}>{String(index + 1).padStart(2, "0")}</Text>}
+  </Pressable>;
+}
+
 const styles = StyleSheet.create({
-  container: { flex: 1 },
-
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    paddingHorizontal: CONTENT_PAD,
-    paddingBottom: 16,
-    width: "100%",
-    maxWidth: 700,
-    alignSelf: "center",
-  },
-  headerIconWrap: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  headerTitle: {
-    flex: 1,
-    fontWeight: "700",
-    fontFamily: "Inter_700Bold",
-  },
-  overallBadge: {
-    alignItems: "center",
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 14,
-    borderWidth: 1,
-  },
-  overallText: { fontWeight: "800", fontFamily: "Inter_700Bold" },
-  overallSub: { marginTop: 1 },
-
-  content: { paddingHorizontal: CONTENT_PAD, paddingTop: 4, gap: 4, width: "100%", maxWidth: 700, alignSelf: "center" },
-
-  chapterSection: { marginBottom: 20 },
-
-  chapterBanner: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    padding: 14,
-    borderRadius: 20,
-    borderWidth: 1,
-    marginBottom: 16,
-  },
-  chapterIconCircle: {
-    width: 44,
-    height: 44,
-    borderRadius: 14,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  chapterInfo: {
-    flex: 1,
-    minWidth: 0,
-  },
-  chapterName: {
-    fontWeight: "700",
-    fontFamily: "Inter_700Bold",
-  },
-  chapterDesc: { marginTop: 2 },
-  chapterRight: {
-    width: 76,
-    alignItems: "flex-end",
-    gap: 6,
-  },
-  chapterPct: { fontWeight: "800", fontFamily: "Inter_700Bold" },
-  progressBarWrap: {},
-  progressDots: {
-    maxWidth: 76,
-    flexDirection: "row",
-    flexWrap: "wrap",
-    justifyContent: "flex-end",
-    gap: 3,
-  },
-  progressDot: { width: 6, height: 6, borderRadius: 3 },
-
-  nodesWrap: {},
-
-  hereRow: {
-    flexDirection: "row",
-    paddingHorizontal: NODE_PAD,
-    marginBottom: 6,
-  },
-  herePad: {},
-  hereBubble: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 12,
-  },
-  hereText: {
-    color: "white",
-    fontWeight: "700",
-    fontFamily: "Inter_700Bold",
-  },
-  hereTail: {
-    width: 0,
-    height: 0,
-    borderLeftWidth: 6,
-    borderRightWidth: 6,
-    borderTopWidth: 7,
-    borderLeftColor: "transparent",
-    borderRightColor: "transparent",
-    marginTop: -1,
-  },
-
-  nodeRow: {
-    flexDirection: "row",
-    paddingHorizontal: NODE_PAD,
-  },
+  root: { flex: 1 }, content: { paddingHorizontal: 20, gap: 16, width: "100%", maxWidth: 700, alignSelf: "center" }, heading: { marginBottom: 1 }, eyebrow: { fontSize: 10, fontFamily: "Inter_700Bold", letterSpacing: 1.3, marginBottom: 5 }, title: { fontFamily: "Inter_700Bold", fontWeight: "800" }, subtitle: { fontSize: 11, lineHeight: 16, marginTop: 5 },
+  mapCard: { borderRadius: 25, padding: 18, overflow: "hidden", shadowColor: "#142A50", shadowOpacity: 0.15, shadowRadius: 18, shadowOffset: { width: 0, height: 8 }, elevation: 4 }, mapGlow: { position: "absolute", right: -74, top: -98, width: 255, height: 255, borderRadius: 130, borderWidth: 1, borderColor: "#DDF1FF14" }, mapTop: { flexDirection: "row", alignItems: "center", gap: 10 }, mapIcon: { width: 39, height: 39, borderRadius: 14, alignItems: "center", justifyContent: "center", backgroundColor: "#FFFFFF18" }, mapLabel: { color: "#B5D4EF", fontSize: 9, fontFamily: "Inter_700Bold", letterSpacing: 1 }, mapTitle: { color: "white", fontSize: 16, fontFamily: "Inter_700Bold", marginTop: 3 }, mapPercent: { alignItems: "flex-end" }, percentValue: { color: "#FFFFFF", fontSize: 24, fontFamily: "Inter_700Bold" }, percentLabel: { color: "#B9D2EA", fontSize: 9 }, mapTrack: { height: 7, borderRadius: 5, marginTop: 21, backgroundColor: "#FFFFFF24", overflow: "hidden" }, mapFill: { height: "100%", borderRadius: 5, backgroundColor: "#B5E0FF" }, mapFooter: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginTop: 9 }, mapFooterText: { color: "#C2D8EC", fontSize: 10 }, mapFooterTag: { flexDirection: "row", alignItems: "center", gap: 4 }, mapFooterTagText: { color: "#FFE29C", fontSize: 10, fontFamily: "Inter_700Bold" },
+  sectionHeading: { flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between", marginTop: 2 }, sectionTitle: { fontFamily: "Inter_700Bold", fontWeight: "800" }, chapterCount: { paddingHorizontal: 9, paddingVertical: 5, borderRadius: 9 }, chapterCountText: { fontFamily: "Inter_700Bold", fontSize: 10 }, chapterList: { gap: 10 }, chapterCard: { borderWidth: 1, borderRadius: 19, overflow: "hidden" }, chapterButton: { minHeight: 76, flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 12, paddingVertical: 10 }, chapterIcon: { width: 41, height: 41, borderRadius: 14, alignItems: "center", justifyContent: "center" }, chapterInfo: { flex: 1, minWidth: 0 }, chapterNameRow: { flexDirection: "row", alignItems: "center", gap: 6 }, chapterName: { flexShrink: 1, fontFamily: "Inter_700Bold" }, chapterDescription: { fontSize: 9, marginTop: 3 }, chapterTrack: { height: 4, borderRadius: 4, marginTop: 8, overflow: "hidden" }, chapterFill: { height: "100%", borderRadius: 4 }, chapterMeta: { alignItems: "flex-end", gap: 7, minWidth: 31 }, chapterPercent: { fontFamily: "Inter_700Bold", fontSize: 11 }, activePill: { flexDirection: "row", alignItems: "center", gap: 4, backgroundColor: "#E7F5EF", borderRadius: 6, paddingHorizontal: 5, paddingVertical: 3 }, activeDot: { width: 5, height: 5, borderRadius: 3, backgroundColor: "#2A9B79" }, activeText: { color: "#2A9B79", fontSize: 7, fontFamily: "Inter_700Bold" },
+  lessonList: { borderTopWidth: 1, paddingHorizontal: 12, paddingVertical: 5 }, lessonRow: { minHeight: 57, flexDirection: "row", alignItems: "center", gap: 9 }, lessonIndex: { width: 29, height: 29, borderRadius: 10, alignItems: "center", justifyContent: "center" }, lessonTitle: { fontFamily: "Inter_700Bold" }, lessonSub: { fontSize: 9, marginTop: 3 }, goPill: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 8, paddingVertical: 6, borderRadius: 9 }, goText: { color: "white", fontFamily: "Inter_700Bold", fontSize: 8, letterSpacing: 0.4 }, doneLabel: { color: "#2A9B79", fontSize: 9, fontFamily: "Inter_700Bold" }, stepNumber: { fontFamily: "Inter_700Bold", fontSize: 10 }, locked: { opacity: 0.68 }, pressed: { opacity: 0.78 }, teacherNote: { borderWidth: 1, borderRadius: 15, padding: 12, flexDirection: "row", alignItems: "center", gap: 9 }, teacherNoteText: { color: "#355C7B", fontFamily: "Inter_500Medium", flex: 1, lineHeight: 16 },
 });
+
